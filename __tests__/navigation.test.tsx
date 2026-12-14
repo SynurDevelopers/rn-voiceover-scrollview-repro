@@ -11,11 +11,12 @@ jest.mock('react-native-keyboard-controller', () => ({
 }));
 
 describe('Expo Router mounted stacks topology', () => {
-  it('mounts both Groceries and Settings stacks and preserves screen state across tab switches', async () => {
+  it('mounts both Groceries (FlashList default) and Settings stacks and preserves state across tab switches', async () => {
     await renderRouter('./app', { initialUrl: '/(tabs)/(groceries)' });
 
-    const groceriesScrollBefore = screen.getByTestId('groceries-scroll-view');
-    expect(groceriesScrollBefore).toBeTruthy();
+    const groceriesFlashBefore = screen.getByTestId('groceries-flash-list');
+    expect(groceriesFlashBefore).toBeTruthy();
+    expect(screen.queryByTestId('groceries-scroll-view')).toBeNull();
 
     // Both tabs are mounted up front (lazy: false); inactive tab is hidden while mounted
     expect(
@@ -31,14 +32,38 @@ describe('Expo Router mounted stacks topology', () => {
     await fireEvent.press(screen.getByTestId('link-repro-guide'));
     expect(screen.getByTestId('repro-guide-scroll-view')).toBeTruthy();
 
-    // Groceries ScrollView stayed mounted (hidden) while Settings stack was active
+    // Groceries FlashList stayed mounted (hidden) while Settings stack was active
+    expect(
+      screen.getByTestId('groceries-flash-list', { includeHiddenElements: true })
+    ).toBe(groceriesFlashBefore);
+
+    // Switch back to Groceries tab (Stack A) and confirm FlashList & local draft state stayed mounted
+    await fireEvent.press(screen.getByLabelText('Groceries tab'));
+    expect(screen.getByTestId('groceries-flash-list')).toBe(groceriesFlashBefore);
+    expect(screen.getByTestId('add-item-input').props.value).toBe('Pears');
+  });
+
+  it('preserves ScrollView container and draft state across tab switches after switching engines', async () => {
+    await renderRouter('./app', { initialUrl: '/(tabs)/(groceries)' });
+
+    await fireEvent.press(screen.getByTestId('engine-scrollview'));
+    const groceriesScrollBefore = screen.getByTestId('groceries-scroll-view');
+    expect(groceriesScrollBefore).toBeTruthy();
+    expect(screen.queryByTestId('groceries-flash-list')).toBeNull();
+
+    await fireEvent.changeText(screen.getByTestId('add-item-input'), 'Figs');
+
+    await fireEvent.press(screen.getByLabelText('Settings tab'));
+    expect(screen.getByTestId('settings-scroll-view')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('link-repro-guide'));
+    expect(screen.getByTestId('repro-guide-scroll-view')).toBeTruthy();
+
     expect(
       screen.getByTestId('groceries-scroll-view', { includeHiddenElements: true })
     ).toBe(groceriesScrollBefore);
 
-    // Switch back to Groceries tab (Stack A) and confirm the ScrollView & local draft state stayed mounted
     await fireEvent.press(screen.getByLabelText('Groceries tab'));
     expect(screen.getByTestId('groceries-scroll-view')).toBe(groceriesScrollBefore);
-    expect(screen.getByTestId('add-item-input').props.value).toBe('Pears');
+    expect(screen.getByTestId('add-item-input').props.value).toBe('Figs');
   });
 });

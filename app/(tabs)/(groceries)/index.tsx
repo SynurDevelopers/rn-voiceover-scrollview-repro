@@ -1,166 +1,139 @@
-import React, { useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import React, { useCallback, useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { GROCERY_CATEGORIES } from '../../../src/data/demoGroceries';
+import { GroceriesListHeader } from '../../../src/components/GroceriesListHeader';
 import { GroceryRow } from '../../../src/components/GroceryRow';
-import { CategoryFilter, SHORT_LIST_LIMIT } from '../../../src/state/groceryReducer';
+import { GroceryListRow } from '../../../src/state/groceryReducer';
 import { useGroceries } from '../../../src/state/GroceryContext';
-import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../../../src/theme/tokens';
+import { colors, radii, spacing } from '../../../src/theme/tokens';
 
-const CATEGORY_FILTERS: readonly CategoryFilter[] = ['All', ...GROCERY_CATEGORIES];
+function GroceriesSectionHeader({ title, count }: { title: string; count: number }) {
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        {title}
+      </Text>
+      <Text style={styles.sectionCount}>{count}</Text>
+    </View>
+  );
+}
+
+function GroceriesEmptyState() {
+  return (
+    <View style={styles.emptyCard}>
+      <Ionicons name="checkmark-circle-outline" size={28} color={colors.accent} />
+      <Text style={styles.emptyTitle}>Nothing left in this view</Text>
+      <Text style={styles.emptySubtitle}>
+        Add an item above or enable Show Checked Items in Settings.
+      </Text>
+    </View>
+  );
+}
+
+const extractRowKey = (row: GroceryListRow) => row.key;
+const getRowType = (row: GroceryListRow) => row.type;
 
 export default function GroceriesScreen() {
   const router = useRouter();
   const {
     state,
     sections,
+    flattenedRows,
     counts,
     toggleItem,
     addItem,
     setCategory,
     setShortListMode,
+    setListEngine,
   } = useGroceries();
   const [draftName, setDraftName] = useState('');
 
-  const handleAdd = () => {
+  const handleAdd = useCallback(() => {
     const trimmed = draftName.trim();
     if (!trimmed) {
       return;
     }
     addItem(trimmed);
     setDraftName('');
-  };
+  }, [addItem, draftName]);
 
-  const handleOpenDetail = (id: string) => {
-    router.push(`/(tabs)/(groceries)/item/${id}`);
-  };
+  const handleOpenDetail = useCallback(
+    (id: string) => {
+      router.push(`/(tabs)/(groceries)/item/${id}`);
+    },
+    [router]
+  );
 
-  const { shortListMode } = state.settings;
+  const renderFlashListRow = useCallback(
+    ({ item }: ListRenderItemInfo<GroceryListRow>) => {
+      if (item.type === 'section-header') {
+        return <GroceriesSectionHeader title={item.title} count={item.count} />;
+      }
 
-  return (
-    <ScrollView
-      testID="groceries-scroll-view"
-      style={styles.scroll}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.headerRow}>
-        <View>
-          <Text style={styles.subtitle}>
-            {counts.remaining} left · {counts.checked} checked
-          </Text>
-        </View>
-
+      return (
         <View
-          style={styles.modeToggle}
-          accessibilityRole="radiogroup"
-          accessibilityLabel="List length mode"
-        >
-          <Pressable
-            onPress={() => setShortListMode(false)}
-            style={[styles.modeOption, !shortListMode && styles.modeOptionActive]}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: !shortListMode }}
-            accessibilityLabel="Full list, scrollable multi-page"
-            testID="mode-full-list"
-          >
-            <Text style={[styles.modeText, !shortListMode && styles.modeTextActive]}>
-              Full ({state.items.length})
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={() => setShortListMode(true)}
-            style={[styles.modeOption, shortListMode && styles.modeOptionActive]}
-            accessibilityRole="radio"
-            accessibilityState={{ checked: shortListMode }}
-            accessibilityLabel="Short list, single-page non-scrollable"
-            testID="mode-short-list"
-          >
-            <Text style={[styles.modeText, shortListMode && styles.modeTextActive]}>
-              Short ({SHORT_LIST_LIMIT})
-            </Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {!shortListMode ? (
-        <View style={styles.pillsWrap}>
-          {CATEGORY_FILTERS.map((category) => {
-            const active = state.selectedCategory === category;
-            return (
-              <Pressable
-                key={category}
-                onPress={() => setCategory(category)}
-                style={[styles.pill, active && styles.pillActive]}
-                accessibilityRole="button"
-                accessibilityState={{ selected: active }}
-                accessibilityLabel={`Filter by ${category}`}
-                testID={`filter-${category}`}
-              >
-                <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                  {category}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      ) : null}
-
-      <View style={styles.addRow}>
-        <TextInput
-          value={draftName}
-          onChangeText={setDraftName}
-          placeholder="Add an item..."
-          placeholderTextColor={colors.inkMuted}
-          returnKeyType="done"
-          onSubmitEditing={handleAdd}
-          style={styles.addInput}
-          accessibilityLabel="Add grocery item"
-          testID="add-item-input"
-        />
-        <Pressable
-          onPress={handleAdd}
-          disabled={!draftName.trim()}
-          style={({ pressed }) => [
-            styles.addButton,
-            !draftName.trim() && styles.addButtonDisabled,
-            pressed && styles.pressed,
+          style={[
+            styles.cardRow,
+            item.isFirstInSection && styles.cardRowFirst,
+            item.isLastInSection && styles.cardRowLast,
           ]}
-          accessibilityRole="button"
-          accessibilityLabel="Add item to grocery list"
-          testID="add-item-button"
         >
-          <Ionicons name="add" size={20} color={colors.surface} />
-        </Pressable>
-      </View>
+          <GroceryRow
+            item={item.item}
+            isLast={item.isLastInSection}
+            onToggle={toggleItem}
+            onOpenDetail={handleOpenDetail}
+          />
+        </View>
+      );
+    },
+    [handleOpenDetail, toggleItem]
+  );
+
+  const { shortListMode, listEngine } = state.settings;
+
+  const headerElement = (
+    <GroceriesListHeader
+      listEngine={listEngine}
+      onSelectEngine={setListEngine}
+      shortListMode={shortListMode}
+      onSelectShortListMode={setShortListMode}
+      totalItemsCount={state.items.length}
+      counts={counts}
+      selectedCategory={state.selectedCategory}
+      onSelectCategory={setCategory}
+      draftName={draftName}
+      onChangeDraftName={setDraftName}
+      onAddItem={handleAdd}
+    />
+  );
+
+  const emptyElement = <GroceriesEmptyState />;
+
+  return listEngine === 'flashlist' ? (
+    <FlashList<GroceryListRow>
+      testID="groceries-flash-list"
+      {...SHARED_SCROLL_PROPS}
+      data={flattenedRows}
+      keyExtractor={extractRowKey}
+      getItemType={getRowType}
+      renderItem={renderFlashListRow}
+      ListHeaderComponent={headerElement}
+      ListEmptyComponent={emptyElement}
+    />
+  ) : (
+    <ScrollView testID="groceries-scroll-view" {...SHARED_SCROLL_PROPS}>
+      {headerElement}
 
       {sections.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Ionicons name="checkmark-circle-outline" size={28} color={colors.accent} />
-          <Text style={styles.emptyTitle}>Nothing left in this view</Text>
-          <Text style={styles.emptySubtitle}>
-            Add an item above or enable Show Checked Items in Settings.
-          </Text>
-        </View>
+        emptyElement
       ) : (
         sections.map((section) => (
           <View key={section.title} style={styles.section}>
             {!shortListMode ? (
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle} accessibilityRole="header">
-                  {section.title}
-                </Text>
-                <Text style={styles.sectionCount}>{section.items.length}</Text>
-              </View>
+              <GroceriesSectionHeader title={section.title} count={section.items.length} />
             ) : null}
 
             <View style={styles.card}>
@@ -190,101 +163,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxl,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  subtitle: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: colors.inkSecondary,
-    fontVariant: ['tabular-nums'],
-  },
-  modeToggle: {
-    flexDirection: 'row',
-    backgroundColor: colors.border,
-    borderRadius: radii.pill,
-    padding: 3,
-  },
-  modeOption: {
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    minHeight: MIN_TOUCH_TARGET,
-    justifyContent: 'center',
-  },
-  modeOptionActive: {
-    backgroundColor: colors.surface,
-  },
-  modeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.inkSecondary,
-  },
-  modeTextActive: {
-    color: colors.accentInk,
-  },
-  pillsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.md,
-  },
-  pill: {
-    minHeight: MIN_TOUCH_TARGET,
-    paddingHorizontal: spacing.md,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    justifyContent: 'center',
-  },
-  pillActive: {
-    backgroundColor: colors.accent,
-    borderColor: colors.accent,
-  },
-  pillText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.inkSecondary,
-  },
-  pillTextActive: {
-    color: colors.surface,
-  },
-  addRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  addInput: {
-    flex: 1,
-    minHeight: MIN_TOUCH_TARGET,
-    backgroundColor: colors.surface,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
-    fontSize: 15,
-    color: colors.inkPrimary,
-  },
-  addButton: {
-    width: MIN_TOUCH_TARGET,
-    height: MIN_TOUCH_TARGET,
-    borderRadius: radii.md,
-    backgroundColor: colors.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addButtonDisabled: {
-    backgroundColor: colors.inkMuted,
-    opacity: 0.45,
-  },
-  pressed: {
-    opacity: 0.75,
   },
   section: {
     marginBottom: spacing.lg,
@@ -316,6 +194,25 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     overflow: 'hidden',
   },
+  cardRow: {
+    backgroundColor: colors.surface,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  cardRowFirst: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: radii.card,
+    borderTopRightRadius: radii.card,
+    overflow: 'hidden',
+  },
+  cardRowLast: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomLeftRadius: radii.card,
+    borderBottomRightRadius: radii.card,
+    marginBottom: spacing.lg,
+    overflow: 'hidden',
+  },
   emptyCard: {
     backgroundColor: colors.surface,
     borderRadius: radii.card,
@@ -336,3 +233,10 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
+
+const SHARED_SCROLL_PROPS = {
+  contentInsetAdjustmentBehavior: 'automatic' as const,
+  keyboardShouldPersistTaps: 'handled' as const,
+  style: styles.scroll,
+  contentContainerStyle: styles.content,
+};

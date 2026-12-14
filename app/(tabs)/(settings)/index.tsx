@@ -61,7 +61,7 @@ export default function SettingsScreen() {
             kind="switch"
             icon="resize-outline"
             title="Short List Mode (Single Page)"
-            subtitle="Show 4 items so ScrollView fits one screen (Page 1 of 1)"
+            subtitle="Show 4 items so the list fits one screen (Page 1 of 1)"
             value={state.settings.shortListMode}
             onValueChange={setShortListMode}
             isLast

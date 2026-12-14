@@ -1,10 +1,33 @@
 import React from 'react';
-import { fireEvent, render } from '@testing-library/react-native';
-import { GroceryProvider } from '../src/state/GroceryContext';
+import { Pressable, StyleSheet } from 'react-native';
+import { FlashList, type FlashListProps } from '@shopify/flash-list';
+import { act, fireEvent, render } from '@testing-library/react-native';
+import { GroceryProvider, useGroceries } from '../src/state/GroceryContext';
+import { GroceryListRow } from '../src/state/groceryReducer';
 import GroceriesScreen from '../app/(tabs)/(groceries)/index';
 import GroceryItemDetailScreen from '../app/(tabs)/(groceries)/item/[id]';
 import SettingsScreen from '../app/(tabs)/(settings)/index';
 import ReproGuideScreen from '../app/(tabs)/(settings)/repro-guide';
+
+type FiberNode = {
+  type?: unknown;
+  elementType?: unknown;
+  memoizedProps?: unknown;
+  return?: FiberNode | null;
+};
+
+function getFlashListProps(scrollNode: {
+  unstable_fiber: unknown;
+}): FlashListProps<GroceryListRow> {
+  let cursor = scrollNode.unstable_fiber as FiberNode | null;
+  while (cursor) {
+    if (cursor.type === FlashList || cursor.elementType === FlashList) {
+      return cursor.memoizedProps as FlashListProps<GroceryListRow>;
+    }
+    cursor = cursor.return ?? null;
+  }
+  throw new Error('Mounted FlashList fiber not found');
+}
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
@@ -22,8 +45,21 @@ jest.mock('@expo/vector-icons', () => ({
   Ionicons: 'Ionicons',
 }));
 
-function renderWithProvider(ui: React.ReactElement) {
-  return render(<GroceryProvider>{ui}</GroceryProvider>);
+async function flushAnimationFrame() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+async function renderWithProvider(ui: React.ReactElement) {
+  const result = await render(<GroceryProvider>{ui}</GroceryProvider>);
+  await flushAnimationFrame();
+  return result;
+}
+
+function HideCheckedTrigger() {
+  const { setShowChecked } = useGroceries();
+  return <Pressable testID="test-hide-checked" onPress={() => setShowChecked(false)} />;
 }
 
 describe('PantryList screens', () => {
@@ -33,34 +69,174 @@ describe('PantryList screens', () => {
     mockParams = { id: 'avocados' };
   });
 
-  it('renders GroceriesScreen in a ScrollView, supports Short/Full modes, adding, and pushing detail', async () => {
-    const { getByTestId, queryByText, getByText } = await renderWithProvider(
+  it('defaults to FlashList with an accessible 44pt engine radiogroup and a single ScrollView', async () => {
+    const { container, getByTestId, queryByTestId, getByLabelText } = await renderWithProvider(
       <GroceriesScreen />
     );
 
-    expect(getByTestId('groceries-scroll-view')).toBeTruthy();
+    expect(getByTestId('groceries-flash-list')).toBeTruthy();
+    expect(queryByTestId('groceries-scroll-view')).toBeNull();
+    expect(container.queryAll((node) => node.type === 'RCTScrollView')).toHaveLength(1);
+
+    const engineGroup = getByLabelText('List scroll engine');
+    expect(engineGroup.props.accessibilityRole).toBe('radiogroup');
+
+    const flashOption = getByTestId('engine-flashlist');
+    const scrollOption = getByTestId('engine-scrollview');
+    expect(flashOption.props.accessibilityRole).toBe('radio');
+    expect(flashOption.props.accessibilityState).toEqual({ checked: true });
+    expect(StyleSheet.flatten(flashOption.props.style).minHeight).toBeGreaterThanOrEqual(44);
+
+    expect(scrollOption.props.accessibilityRole).toBe('radio');
+    expect(scrollOption.props.accessibilityState).toEqual({ checked: false });
+    expect(StyleSheet.flatten(scrollOption.props.style).minHeight).toBeGreaterThanOrEqual(44);
+  });
+
+  it('switches between FlashList and ScrollView with mutual exclusion and matched scroll props', async () => {
+    const { container, getByTestId, queryByTestId } = await renderWithProvider(<GroceriesScreen />);
+
+    const flashScroll = getByTestId('groceries-flash-list');
+    const flashContentStyle = StyleSheet.flatten(flashScroll.props.contentContainerStyle);
+    expect(flashScroll.props.contentInsetAdjustmentBehavior).toBe('automatic');
+    expect(flashScroll.props.keyboardShouldPersistTaps).toBe('handled');
+
+    await fireEvent.press(getByTestId('engine-scrollview'));
+
+    expect(queryByTestId('groceries-flash-list')).toBeNull();
+    const plainScroll = getByTestId('groceries-scroll-view');
+    expect(container.queryAll((node) => node.type === 'RCTScrollView')).toHaveLength(1);
+    expect(getByTestId('engine-scrollview').props.accessibilityState).toEqual({ checked: true });
+    expect(getByTestId('engine-flashlist').props.accessibilityState).toEqual({ checked: false });
+
+    expect(plainScroll.props.contentInsetAdjustmentBehavior).toBe(
+      flashScroll.props.contentInsetAdjustmentBehavior
+    );
+    expect(plainScroll.props.keyboardShouldPersistTaps).toBe(
+      flashScroll.props.keyboardShouldPersistTaps
+    );
+    expect(StyleSheet.flatten(plainScroll.props.contentContainerStyle)).toEqual(flashContentStyle);
+
+    await fireEvent.press(getByTestId('engine-flashlist'));
+    expect(getByTestId('groceries-flash-list')).toBeTruthy();
+    expect(queryByTestId('groceries-scroll-view')).toBeNull();
+    expect(container.queryAll((node) => node.type === 'RCTScrollView')).toHaveLength(1);
+  });
+
+  it('virtualizes flattened rows in FlashList and supports Full/Short, category filters, adding, and detail push', async () => {
+    const { getByTestId, getByRole, queryByText, getByText } = await renderWithProvider(
+      <GroceriesScreen />
+    );
+
+    const flashProps = getFlashListProps(getByTestId('groceries-flash-list'));
+    const fullData = flashProps.data as GroceryListRow[];
+    expect(fullData).toHaveLength(22);
+    expect(flashProps.maintainVisibleContentPosition).toBeUndefined();
+    expect(flashProps.getItemType?.(fullData[0], 0)).toBe('section-header');
+    expect(flashProps.getItemType?.(fullData[1], 1)).toBe('item');
+    expect(flashProps.keyExtractor?.(fullData[0], 0)).toBe('section:Produce');
+    expect(flashProps.keyExtractor?.(fullData[1], 1)).toBe('item:avocados');
+
+    expect(getByRole('header', { name: 'Produce' })).toBeTruthy();
     expect(getByText('Hass Avocados')).toBeTruthy();
     expect(getByText('Baby Spinach')).toBeTruthy();
 
-    // Switch to Short List (4 items) for single-page "Page 1 of 1" repro
+    // Switch to Short List (4 items)
     await fireEvent.press(getByTestId('mode-short-list'));
+    expect(getFlashListProps(getByTestId('groceries-flash-list')).data).toHaveLength(4);
     expect(getByText('Hass Avocados')).toBeTruthy();
     expect(queryByText('Baby Spinach')).toBeNull();
 
-    // Add a new item
-    await fireEvent.changeText(getByTestId('add-item-input'), 'Fresh Basil');
-    await fireEvent.press(getByTestId('add-item-button'));
-    expect(getByText('Fresh Basil')).toBeTruthy();
+    // Switch back to Full and filter by Bakery
+    await fireEvent.press(getByTestId('mode-full-list'));
+    await fireEvent.press(getByTestId('filter-Bakery'));
+    expect(getByText('Country Sourdough Loaf')).toBeTruthy();
+    expect(queryByText('Hass Avocados')).toBeNull();
 
-    // Open pushed detail screen on Groceries stack
+    // Quick add in Bakery category
+    await fireEvent.changeText(getByTestId('add-item-input'), 'Fresh Brioche');
+    await fireEvent.press(getByTestId('add-item-button'));
+    expect(getByText('Fresh Brioche')).toBeTruthy();
+
+    // Reset filter to All and open detail
+    await fireEvent.press(getByTestId('filter-All'));
     await fireEvent.press(getByTestId('item-row-avocados'));
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/(groceries)/item/avocados');
   });
 
-  it('renders GroceryItemDetailScreen in a ScrollView and supports toggling and popping back', async () => {
-    const { getByTestId, getByText } = await renderWithProvider(
-      <GroceryItemDetailScreen />
+  it('supports Full/Short, category filters, adding, and detail push in ScrollView mode', async () => {
+    const { getByTestId, getByRole, queryByText, getByText } = await renderWithProvider(
+      <GroceriesScreen />
     );
+
+    await fireEvent.press(getByTestId('engine-scrollview'));
+    expect(getByTestId('groceries-scroll-view')).toBeTruthy();
+    expect(getByRole('header', { name: 'Produce' })).toBeTruthy();
+    expect(getByText('Hass Avocados')).toBeTruthy();
+    expect(getByText('Baby Spinach')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('mode-short-list'));
+    expect(getByText('Hass Avocados')).toBeTruthy();
+    expect(queryByText('Baby Spinach')).toBeNull();
+
+    await fireEvent.press(getByTestId('mode-full-list'));
+    await fireEvent.press(getByTestId('filter-Bakery'));
+    expect(getByText('Country Sourdough Loaf')).toBeTruthy();
+    expect(queryByText('Hass Avocados')).toBeNull();
+
+    await fireEvent.changeText(getByTestId('add-item-input'), 'Fresh Basil');
+    await fireEvent.press(getByTestId('add-item-button'));
+    expect(getByText('Fresh Basil')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('filter-All'));
+    await fireEvent.press(getByTestId('item-row-avocados'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/(groceries)/item/avocados');
+  });
+
+  it('renders the shared empty state in both FlashList and ScrollView when all visible items are hidden', async () => {
+    const { getByTestId, getByText } = await renderWithProvider(
+      <>
+        <HideCheckedTrigger />
+        <GroceriesScreen />
+      </>
+    );
+
+    // Filter to Bakery (2 items), mark both checked, and hide checked items
+    await fireEvent.press(getByTestId('filter-Bakery'));
+    await fireEvent.press(getByTestId('checkbox-sourdough-loaf'));
+    await fireEvent.press(getByTestId('checkbox-seeded-bagels'));
+    await fireEvent.press(getByTestId('test-hide-checked'));
+
+    expect(getByTestId('groceries-flash-list')).toBeTruthy();
+    expect(getByText('Nothing left in this view')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('engine-scrollview'));
+    expect(getByTestId('groceries-scroll-view')).toBeTruthy();
+    expect(getByText('Nothing left in this view')).toBeTruthy();
+  });
+
+  it('keeps TextInput mounted while typing in FlashList and preserves unsaved draft across engine switches', async () => {
+    const { getByTestId } = await renderWithProvider(<GroceriesScreen />);
+
+    const inputBefore = getByTestId('add-item-input');
+    await fireEvent.changeText(inputBefore, 'O');
+    expect(getByTestId('add-item-input')).toBe(inputBefore);
+
+    await fireEvent.changeText(getByTestId('add-item-input'), 'Oa');
+    expect(getByTestId('add-item-input')).toBe(inputBefore);
+
+    await fireEvent.changeText(getByTestId('add-item-input'), 'Oats');
+    expect(getByTestId('add-item-input')).toBe(inputBefore);
+    expect(getByTestId('add-item-input').props.value).toBe('Oats');
+
+    await fireEvent.press(getByTestId('engine-scrollview'));
+    expect(getByTestId('add-item-input').props.value).toBe('Oats');
+
+    await fireEvent.press(getByTestId('engine-flashlist'));
+    expect(getByTestId('add-item-input').props.value).toBe('Oats');
+  });
+
+  it('renders GroceryItemDetailScreen in a ScrollView and supports toggling and popping back', async () => {
+    const { getByTestId, getByText } = await renderWithProvider(<GroceryItemDetailScreen />);
 
     expect(getByTestId('item-detail-scroll-view')).toBeTruthy();
     expect(getByText('Hass Avocados')).toBeTruthy();
@@ -73,21 +249,38 @@ describe('PantryList screens', () => {
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
-  it('renders SettingsScreen in a ScrollView and pushes Repro Guide onto Settings stack', async () => {
-    const { getByTestId } = await renderWithProvider(<SettingsScreen />);
+  it('renders SettingsScreen with engine-neutral Short List subtitle and pushes Repro Guide', async () => {
+    const { getByTestId, getByText } = await renderWithProvider(<SettingsScreen />);
 
     expect(getByTestId('settings-scroll-view')).toBeTruthy();
+    expect(getByTestId('switch-short-list').props.accessibilityHint).toBe(
+      'Show 4 items so the list fits one screen (Page 1 of 1)'
+    );
+    expect(
+      getByText('Show 4 items so the list fits one screen (Page 1 of 1)', {
+        includeHiddenElements: true,
+      })
+    ).toBeTruthy();
     await fireEvent(getByTestId('switch-short-list'), 'valueChange', true);
     await fireEvent.press(getByTestId('link-repro-guide'));
 
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/(settings)/repro-guide');
   });
 
-  it('renders ReproGuideScreen with steps and pops back to Settings', async () => {
-    const { getByTestId, getByText } = await renderWithProvider(<ReproGuideScreen />);
+  it('renders ReproGuideScreen with FlashList 2.0.2, 2x2 matrix, interpretation, and unverified status', async () => {
+    const { getByTestId, getByText, getAllByText } = await renderWithProvider(<ReproGuideScreen />);
 
     expect(getByTestId('repro-guide-scroll-view')).toBeTruthy();
     expect(getByText('react/react-native#60838')).toBeTruthy();
+    expect(getByText('@shopify/flash-list')).toBeTruthy();
+    expect(getByText('2.0.2')).toBeTruthy();
+    expect(getByText('2x2 Isolation Matrix')).toBeTruthy();
+    expect(getByText(/FlashList \+ Full/i)).toBeTruthy();
+    expect(getByText(/FlashList \+ Short/i)).toBeTruthy();
+    expect(getByText(/ScrollView \+ Full/i)).toBeTruthy();
+    expect(getByText(/ScrollView \+ Short/i)).toBeTruthy();
+    expect(getAllByText(/maintainVisibleContentPosition/i).length).toBeGreaterThanOrEqual(1);
+    expect(getByText(/unverified/i)).toBeTruthy();
 
     await fireEvent.press(getByTestId('repro-guide-back'));
     expect(mockBack).toHaveBeenCalledTimes(1);
