@@ -7,11 +7,16 @@ import {
 
 export type CategoryFilter = 'All' | GroceryCategory;
 
+export type ListEngine = 'flashlist' | 'scrollview';
+
+export const DEFAULT_LIST_ENGINE: ListEngine = 'flashlist';
+
 export interface GrocerySettings {
   showCheckedItems: boolean;
   groupByAisle: boolean;
-  /** When true, only 4 items render so the ScrollView fits on one screen ("Page 1 of 1"). */
+  /** When true, only 4 items render so the list fits on one screen ("Page 1 of 1"). */
   shortListMode: boolean;
+  listEngine: ListEngine;
 }
 
 export interface GroceryState {
@@ -28,12 +33,14 @@ export type GroceryAction =
   | { type: 'SET_SHOW_CHECKED'; value: boolean }
   | { type: 'SET_GROUP_BY_AISLE'; value: boolean }
   | { type: 'SET_SHORT_LIST_MODE'; value: boolean }
+  | { type: 'SET_LIST_ENGINE'; engine: ListEngine }
   | { type: 'RESET_DEMO_DATA' };
 
 export const INITIAL_SETTINGS: GrocerySettings = {
   showCheckedItems: true,
   groupByAisle: true,
   shortListMode: false,
+  listEngine: DEFAULT_LIST_ENGINE,
 };
 
 export function createInitialGroceryState(): GroceryState {
@@ -119,6 +126,12 @@ export function groceryReducer(state: GroceryState, action: GroceryAction): Groc
         settings: { ...state.settings, shortListMode: action.value },
       };
 
+    case 'SET_LIST_ENGINE':
+      return {
+        ...state,
+        settings: { ...state.settings, listEngine: action.engine },
+      };
+
     case 'RESET_DEMO_DATA':
       return createInitialGroceryState();
   }
@@ -150,6 +163,21 @@ export interface GrocerySection {
   items: GroceryItem[];
 }
 
+export type GroceryListRow =
+  | {
+      type: 'section-header';
+      key: string;
+      title: string;
+      count: number;
+    }
+  | {
+      type: 'item';
+      key: string;
+      item: GroceryItem;
+      isFirstInSection: boolean;
+      isLastInSection: boolean;
+    };
+
 export function selectGroupedSections(state: GroceryState): GrocerySection[] {
   const visible = selectVisibleItems(state);
   if (visible.length === 0) {
@@ -169,6 +197,34 @@ export function selectGroupedSections(state: GroceryState): GrocerySection[] {
     title: category,
     items: visible.filter((item) => item.category === category),
   })).filter((section) => section.items.length > 0);
+}
+
+export function selectFlattenedGroceryRows(state: GroceryState): GroceryListRow[] {
+  const sections = selectGroupedSections(state);
+  const rows: GroceryListRow[] = [];
+
+  for (const section of sections) {
+    if (!state.settings.shortListMode) {
+      rows.push({
+        type: 'section-header',
+        key: `section:${section.title}`,
+        title: section.title,
+        count: section.items.length,
+      });
+    }
+
+    section.items.forEach((item, index) => {
+      rows.push({
+        type: 'item',
+        key: `item:${item.id}`,
+        item,
+        isFirstInSection: index === 0,
+        isLastInSection: index === section.items.length - 1,
+      });
+    });
+  }
+
+  return rows;
 }
 
 export function selectSummaryCounts(state: GroceryState): {

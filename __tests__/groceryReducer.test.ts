@@ -1,18 +1,22 @@
 import {
   createInitialGroceryState,
+  DEFAULT_LIST_ENGINE,
   groceryReducer,
+  selectFlattenedGroceryRows,
   selectGroupedSections,
   selectSummaryCounts,
   selectVisibleItems,
 } from '../src/state/groceryReducer';
 
 describe('groceryReducer', () => {
-  it('initializes with 18 demo grocery items and multi-page grouped mode', () => {
+  it('initializes with 18 demo grocery items, FlashList default, and multi-page grouped mode', () => {
     const state = createInitialGroceryState();
     expect(state.items).toHaveLength(18);
     expect(state.settings.shortListMode).toBe(false);
     expect(state.settings.groupByAisle).toBe(true);
     expect(state.settings.showCheckedItems).toBe(true);
+    expect(state.settings.listEngine).toBe(DEFAULT_LIST_ENGINE);
+    expect(state.settings.listEngine).toBe('flashlist');
 
     const sections = selectGroupedSections(state);
     expect(sections.map((s) => s.title)).toEqual([
@@ -96,5 +100,101 @@ describe('groceryReducer', () => {
     expect(visible).toHaveLength(4);
     expect(visible[0].name).toBe('Mint');
     expect(selectSummaryCounts(state).total).toBe(4);
+  });
+
+  it('switches listEngine without mutating other settings and resets back to flashlist on RESET_DEMO_DATA', () => {
+    let state = createInitialGroceryState();
+    state = groceryReducer(state, { type: 'SET_SHOW_CHECKED', value: false });
+    state = groceryReducer(state, { type: 'SET_LIST_ENGINE', engine: 'scrollview' });
+
+    expect(state.settings.listEngine).toBe('scrollview');
+    expect(state.settings.showCheckedItems).toBe(false);
+    expect(state.settings.groupByAisle).toBe(true);
+    expect(state.settings.shortListMode).toBe(false);
+
+    const reset = groceryReducer(state, { type: 'RESET_DEMO_DATA' });
+    expect(reset.settings.listEngine).toBe('flashlist');
+    expect(reset.settings.showCheckedItems).toBe(true);
+  });
+
+  it('flattens Full grouped rows into 4 section headers and 18 items with stable keys and section boundaries', () => {
+    const state = createInitialGroceryState();
+    const rows = selectFlattenedGroceryRows(state);
+
+    expect(rows).toHaveLength(22);
+
+    const headers = rows.filter((row) => row.type === 'section-header');
+    const items = rows.filter((row) => row.type === 'item');
+    expect(headers).toHaveLength(4);
+    expect(items).toHaveLength(18);
+
+    // Keys must be unique and stable
+    const keys = rows.map((row) => row.key);
+    expect(new Set(keys).size).toBe(22);
+    expect(headers.map((h) => h.key)).toEqual([
+      'section:Produce',
+      'section:Dairy & Eggs',
+      'section:Bakery',
+      'section:Pantry',
+    ]);
+    expect(items[0].key).toBe('item:avocados');
+
+    // First section (Produce, 6 items): rows[0] header, rows[1] first, rows[6] last
+    expect(rows[0]).toEqual({
+      type: 'section-header',
+      key: 'section:Produce',
+      title: 'Produce',
+      count: 6,
+    });
+    expect(rows[1].type === 'item' && rows[1].isFirstInSection).toBe(true);
+    expect(rows[1].type === 'item' && rows[1].isLastInSection).toBe(false);
+    expect(rows[2].type === 'item' && rows[2].isFirstInSection).toBe(false);
+    expect(rows[2].type === 'item' && rows[2].isLastInSection).toBe(false);
+    expect(rows[6].type === 'item' && rows[6].isFirstInSection).toBe(false);
+    expect(rows[6].type === 'item' && rows[6].isLastInSection).toBe(true);
+  });
+
+  it('flattens Full ungrouped rows into 1 section header and 18 items', () => {
+    const state = groceryReducer(createInitialGroceryState(), {
+      type: 'SET_GROUP_BY_AISLE',
+      value: false,
+    });
+    const rows = selectFlattenedGroceryRows(state);
+
+    expect(rows).toHaveLength(19);
+    expect(rows[0]).toEqual({
+      type: 'section-header',
+      key: 'section:Shopping List',
+      title: 'Shopping List',
+      count: 18,
+    });
+    expect(rows[1].type === 'item' && rows[1].isFirstInSection).toBe(true);
+    expect(rows[1].type === 'item' && rows[1].isLastInSection).toBe(false);
+    expect(rows[18].type === 'item' && rows[18].isFirstInSection).toBe(false);
+    expect(rows[18].type === 'item' && rows[18].isLastInSection).toBe(true);
+  });
+
+  it('flattens Short mode into 4 item rows with no section header and returns [] when empty', () => {
+    let state = groceryReducer(createInitialGroceryState(), {
+      type: 'SET_SHORT_LIST_MODE',
+      value: true,
+    });
+    const shortRows = selectFlattenedGroceryRows(state);
+
+    expect(shortRows).toHaveLength(4);
+    expect(shortRows.every((row) => row.type === 'item')).toBe(true);
+    expect(shortRows[0].type === 'item' && shortRows[0].isFirstInSection).toBe(true);
+    expect(shortRows[0].type === 'item' && shortRows[0].isLastInSection).toBe(false);
+    expect(shortRows[3].type === 'item' && shortRows[3].isFirstInSection).toBe(false);
+    expect(shortRows[3].type === 'item' && shortRows[3].isLastInSection).toBe(true);
+
+    // Check all items and hide checked items -> empty flattened rows
+    for (const item of state.items) {
+      if (!item.checked) {
+        state = groceryReducer(state, { type: 'TOGGLE_ITEM', id: item.id });
+      }
+    }
+    state = groceryReducer(state, { type: 'SET_SHOW_CHECKED', value: false });
+    expect(selectFlattenedGroceryRows(state)).toEqual([]);
   });
 });
