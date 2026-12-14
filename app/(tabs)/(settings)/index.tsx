@@ -1,0 +1,144 @@
+import React from 'react';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { SettingRow } from '../../../src/components/SettingRow';
+import { useGroceries } from '../../../src/state/GroceryContext';
+import { colors, radii, spacing } from '../../../src/theme/tokens';
+
+export default function SettingsScreen() {
+  const router = useRouter();
+  const {
+    state,
+    counts,
+    setShowChecked,
+    setGroupByAisle,
+    setShortListMode,
+    resetDemoData,
+  } = useGroceries();
+
+  const handleReset = () => {
+    Alert.alert(
+      'Reset Demo Data',
+      'Restore the 18 sample grocery items and default list preferences?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Reset', style: 'destructive', onPress: resetDemoData },
+      ]
+    );
+  };
+
+  return (
+    <ScrollView
+      testID="settings-scroll-view"
+      style={styles.scroll}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+    >
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          List Preferences
+        </Text>
+        <View style={styles.card}>
+          <SettingRow
+            kind="switch"
+            icon="checkmark-done-outline"
+            title="Show Checked Items"
+            subtitle="Keep purchased groceries visible in the list"
+            value={state.settings.showCheckedItems}
+            onValueChange={setShowChecked}
+            testID="switch-show-checked"
+          />
+          <SettingRow
+            kind="switch"
+            icon="albums-outline"
+            title="Group by Aisle"
+            subtitle="Organize groceries into Produce, Dairy, Bakery, and Pantry"
+            value={state.settings.groupByAisle}
+            onValueChange={setGroupByAisle}
+            testID="switch-group-aisle"
+          />
+          <SettingRow
+            kind="switch"
+            icon="resize-outline"
+            title="Short List Mode (Single Page)"
+            subtitle="Show 4 items so ScrollView fits one screen (Page 1 of 1)"
+            value={state.settings.shortListMode}
+            onValueChange={setShortListMode}
+            isLast
+            testID="switch-short-list"
+          />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          Diagnostics & Data
+        </Text>
+        <View style={styles.card}>
+          <SettingRow
+            kind="link"
+            icon="accessibility-outline"
+            title="VoiceOver Repro Guide"
+            subtitle="Step-by-step protocol for react/react-native#60838"
+            valueLabel="Issue #60838"
+            onPress={() => router.push('/(tabs)/(settings)/repro-guide')}
+            testID="link-repro-guide"
+          />
+          <SettingRow
+            kind="link"
+            icon="refresh-outline"
+            title="Reset Demo Groceries"
+            subtitle={`Currently ${counts.total} items in active view`}
+            onPress={handleReset}
+            destructive
+            isLast
+            testID="button-reset-demo"
+          />
+        </View>
+      </View>
+
+      <Text style={styles.footer}>
+        Expo SDK 57 · React Native 0.86.3 · Fabric{'\n'}
+        Two mounted stacks via JS Tabs
+      </Text>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: {
+    flex: 1,
+    backgroundColor: colors.canvas,
+  },
+  content: {
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.xxl,
+    gap: spacing.xl,
+  },
+  section: {
+    gap: spacing.sm,
+  },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    color: colors.inkSecondary,
+    paddingHorizontal: spacing.xs,
+  },
+  card: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  footer: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: colors.inkMuted,
+    textAlign: 'center',
+    marginTop: spacing.sm,
+  },
+});

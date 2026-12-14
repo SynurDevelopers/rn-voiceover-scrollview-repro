@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native generated projects (use `npx expo prebuild` / `npx expo run:ios`)
+/ios
+/android
+
+# Metro / caches
+.metro-health-check*
+*.tsbuildinfo
+
+# macOS / IDE
+.DS_Store
+*.pem
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.env*.local
