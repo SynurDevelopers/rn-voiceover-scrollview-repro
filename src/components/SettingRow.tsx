@@ -37,10 +37,18 @@ export function SettingRow(props: SettingRowProps) {
         style={[styles.row, !props.isLast && styles.rowBorder]}
         accessible={false}
       >
-        <View style={styles.iconWrap}>
+        <View
+          style={styles.iconWrap}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
           <Ionicons name={props.icon} size={20} color={colors.accent} />
         </View>
-        <View style={styles.textBlock}>
+        <View
+          style={styles.textBlock}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+        >
           <Text style={styles.title}>{props.title}</Text>
           {props.subtitle ? <Text style={styles.subtitle}>{props.subtitle}</Text> : null}
         </View>

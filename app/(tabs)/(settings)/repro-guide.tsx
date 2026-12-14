@@ -1,12 +1,14 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import pkg from '../../../package.json';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../../../src/theme/tokens';
 
 const REPRO_STEPS = [
   'Enable VoiceOver in iOS Settings (optional: enable Caption Panel).',
-  'Open the Groceries tab (Stack A). Use Full (18) for multi-page or Short (4) for single-page ScrollView.',
+  'Open the Groceries tab (Stack A). Use Full for multi-page or Short (4) for single-page ScrollView.',
   'Switch to the Settings tab (Stack B) so Stack A remains mounted in memory.',
   'Switch back to the Groceries tab without scrolling.',
   'Wait 1–2 seconds after VoiceOver focus lands on the screen and listen for "Page X of Y".',
@@ -14,11 +16,19 @@ const REPRO_STEPS = [
 
 const STACK_SPEC = [
   { label: 'Issue', value: 'react/react-native#60838' },
-  { label: 'React Native', value: '0.86.3 (Fabric)' },
-  { label: 'Expo SDK', value: '~57.0.31 (Expo Router)' },
-  { label: 'react-native-screens', value: '~4.26.0' },
-  { label: 'keyboard-controller', value: '1.22.0' },
-  { label: 'Navigator', value: 'JS Tabs + 2 mounted Stacks' },
+  { label: 'Platform', value: `${Platform.OS} ${String(Platform.Version)}` },
+  { label: 'React Native', value: `${pkg.dependencies['react-native']} (Fabric)` },
+  {
+    label: 'Expo SDK',
+    value: Constants.expoConfig?.sdkVersion ?? pkg.dependencies.expo,
+  },
+  { label: 'expo-router', value: pkg.dependencies['expo-router'] },
+  { label: 'react-native-screens', value: pkg.dependencies['react-native-screens'] },
+  {
+    label: 'keyboard-controller',
+    value: pkg.dependencies['react-native-keyboard-controller'],
+  },
+  { label: 'Navigator', value: 'JS Tabs (lazy: false) + 2 Stacks' },
 ] as const;
 
 export default function ReproGuideScreen() {

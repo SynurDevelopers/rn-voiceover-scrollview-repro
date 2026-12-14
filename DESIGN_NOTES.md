@@ -22,8 +22,8 @@ A lightweight inspiration pass across **Mobbin**, **Dribbble**, and **Behance** 
 | `surface` | `#FFFFFF` | Inset grouped cards, rows, input fields |
 | `border` | `#E4E8E2` | Hairline dividers & pill borders |
 | `inkPrimary` | `#161C17` | Headings, item names, primary labels |
-| `inkSecondary` | `#56635A` | Quantities, aisles, helper copy (WCAG AA on white & canvas) |
-| `inkMuted` | `#748278` | Checked item titles, subtle captions |
+| `inkSecondary` | `#526056` | Quantities, aisles, helper copy (WCAG AA on white & canvas) |
+| `inkMuted` | `#5E6B62` | Checked item titles, subtle captions (WCAG AA ≥ 4.8:1) |
 | `accent` | `#1B7A4B` | Active tab, checkmarks, selected filter pill, switches (5.1:1 on white) |
 | `accentSoft` | `#E7F4EC` | Soft badge backgrounds & active pill tints |
 | `accentInk` | `#145C38` | Text inside `accentSoft` chips |

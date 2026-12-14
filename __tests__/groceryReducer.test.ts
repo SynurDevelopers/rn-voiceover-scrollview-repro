@@ -82,4 +82,19 @@ describe('groceryReducer', () => {
     expect(reset.settings.shortListMode).toBe(false);
     expect(reset.items.find((i) => i.id === 'avocados')?.notes).toContain('Pick two ripe');
   });
+
+  it('caps Short List mode at 4 items even after multiple items are added', () => {
+    let state = groceryReducer(createInitialGroceryState(), {
+      type: 'SET_SHORT_LIST_MODE',
+      value: true,
+    });
+    state = groceryReducer(state, { type: 'ADD_ITEM', name: 'Basil' });
+    state = groceryReducer(state, { type: 'ADD_ITEM', name: 'Cilantro' });
+    state = groceryReducer(state, { type: 'ADD_ITEM', name: 'Mint' });
+
+    const visible = selectVisibleItems(state);
+    expect(visible).toHaveLength(4);
+    expect(visible[0].name).toBe('Mint');
+    expect(selectSummaryCounts(state).total).toBe(4);
+  });
 });

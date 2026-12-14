@@ -11,7 +11,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { GROCERY_CATEGORIES } from '../../../src/data/demoGroceries';
 import { GroceryRow } from '../../../src/components/GroceryRow';
-import { CategoryFilter } from '../../../src/state/groceryReducer';
+import { CategoryFilter, SHORT_LIST_LIMIT } from '../../../src/state/groceryReducer';
 import { useGroceries } from '../../../src/state/GroceryContext';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../../../src/theme/tokens';
 
@@ -69,36 +69,31 @@ export default function GroceriesScreen() {
             onPress={() => setShortListMode(false)}
             style={[styles.modeOption, !shortListMode && styles.modeOptionActive]}
             accessibilityRole="radio"
-            accessibilityState={{ selected: !shortListMode }}
+            accessibilityState={{ checked: !shortListMode }}
             accessibilityLabel="Full list, scrollable multi-page"
             testID="mode-full-list"
           >
             <Text style={[styles.modeText, !shortListMode && styles.modeTextActive]}>
-              Full (18)
+              Full ({state.items.length})
             </Text>
           </Pressable>
           <Pressable
             onPress={() => setShortListMode(true)}
             style={[styles.modeOption, shortListMode && styles.modeOptionActive]}
             accessibilityRole="radio"
-            accessibilityState={{ selected: shortListMode }}
+            accessibilityState={{ checked: shortListMode }}
             accessibilityLabel="Short list, single-page non-scrollable"
             testID="mode-short-list"
           >
             <Text style={[styles.modeText, shortListMode && styles.modeTextActive]}>
-              Short (4)
+              Short ({SHORT_LIST_LIMIT})
             </Text>
           </Pressable>
         </View>
       </View>
 
       {!shortListMode ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.pillsRow}
-          style={styles.pillsScroll}
-        >
+        <View style={styles.pillsWrap}>
           {CATEGORY_FILTERS.map((category) => {
             const active = state.selectedCategory === category;
             return (
@@ -117,7 +112,7 @@ export default function GroceriesScreen() {
               </Pressable>
             );
           })}
-        </ScrollView>
+        </View>
       ) : null}
 
       <View style={styles.addRow}>
@@ -217,9 +212,8 @@ const styles = StyleSheet.create({
   },
   modeOption: {
     paddingHorizontal: spacing.md,
-    paddingVertical: 6,
     borderRadius: radii.pill,
-    minHeight: 32,
+    minHeight: MIN_TOUCH_TARGET,
     justifyContent: 'center',
   },
   modeOptionActive: {
@@ -233,16 +227,14 @@ const styles = StyleSheet.create({
   modeTextActive: {
     color: colors.accentInk,
   },
-  pillsScroll: {
-    marginBottom: spacing.md,
-    marginHorizontal: -spacing.lg,
-  },
-  pillsRow: {
-    paddingHorizontal: spacing.lg,
+  pillsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
+    marginBottom: spacing.md,
   },
   pill: {
-    minHeight: 36,
+    minHeight: MIN_TOUCH_TARGET,
     paddingHorizontal: spacing.md,
     borderRadius: radii.pill,
     backgroundColor: colors.surface,

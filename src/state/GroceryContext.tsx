@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useMemo, useReducer } from 'react';
-import { GroceryCategory, GroceryItem } from '../data/demoGroceries';
+import { GroceryCategory } from '../data/demoGroceries';
 import {
   CategoryFilter,
   createInitialGroceryState,
@@ -8,12 +8,10 @@ import {
   GroceryState,
   selectGroupedSections,
   selectSummaryCounts,
-  selectVisibleItems,
 } from './groceryReducer';
 
 interface GroceryContextValue {
   state: GroceryState;
-  visibleItems: GroceryItem[];
   sections: GrocerySection[];
   counts: { total: number; remaining: number; checked: number };
   toggleItem: (id: string) => void;
@@ -34,7 +32,6 @@ export function GroceryProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<GroceryContextValue>(() => {
     return {
       state,
-      visibleItems: selectVisibleItems(state),
       sections: selectGroupedSections(state),
       counts: selectSummaryCounts(state),
       toggleItem: (id) => dispatch({ type: 'TOGGLE_ITEM', id }),

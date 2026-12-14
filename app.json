@@ -6,7 +6,6 @@
     "orientation": "portrait",
     "scheme": "pantrylistrepro",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "dev.synur.voiceoverscrollviewrepro"

@@ -3,13 +3,12 @@ export const colors = {
   surface: '#FFFFFF',
   border: '#E4E8E2',
   inkPrimary: '#161C17',
-  inkSecondary: '#56635A',
-  inkMuted: '#748278',
+  inkSecondary: '#526056',
+  inkMuted: '#5E6B62',
   accent: '#1B7A4B',
   accentSoft: '#E7F4EC',
   accentInk: '#145C38',
   danger: '#B91C1C',
-  dangerSoft: '#FEF2F2',
 } as const;
 
 export const spacing = {

@@ -19,7 +19,7 @@ export function GroceryRow({ item, isLast, onToggle, onOpenDetail }: GroceryRowP
         style={styles.checkboxHit}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: item.checked }}
-        accessibilityLabel={`Mark ${item.name} as ${item.checked ? 'not purchased' : 'purchased'}`}
+        accessibilityLabel={`${item.name}, purchased`}
         testID={`checkbox-${item.id}`}
       >
         <View style={[styles.checkbox, item.checked && styles.checkboxChecked]}>

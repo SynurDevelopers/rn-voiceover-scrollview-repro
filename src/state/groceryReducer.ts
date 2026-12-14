@@ -124,11 +124,17 @@ export function groceryReducer(state: GroceryState, action: GroceryAction): Groc
   }
 }
 
+export const SHORT_LIST_LIMIT = 4;
+
+function selectScopedItems(state: GroceryState): GroceryItem[] {
+  if (!state.settings.shortListMode) {
+    return state.items;
+  }
+  return state.items.filter((item) => item.inShortList).slice(0, SHORT_LIST_LIMIT);
+}
+
 export function selectVisibleItems(state: GroceryState): GroceryItem[] {
-  return state.items.filter((item) => {
-    if (state.settings.shortListMode && !item.inShortList) {
-      return false;
-    }
+  return selectScopedItems(state).filter((item) => {
     if (!state.settings.showCheckedItems && item.checked) {
       return false;
     }
@@ -170,9 +176,7 @@ export function selectSummaryCounts(state: GroceryState): {
   remaining: number;
   checked: number;
 } {
-  const scope = state.settings.shortListMode
-    ? state.items.filter((item) => item.inShortList)
-    : state.items;
+  const scope = selectScopedItems(state);
   const checked = scope.filter((item) => item.checked).length;
   return {
     total: scope.length,
