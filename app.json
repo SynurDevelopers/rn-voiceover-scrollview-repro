@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "PantryList Repro",
+    "slug": "rn-voiceover-scrollview-repro",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "pantrylistrepro",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "dev.synur.voiceoverscrollviewrepro"
+    },
+    "android": {
+      "package": "dev.synur.voiceoverscrollviewrepro"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
