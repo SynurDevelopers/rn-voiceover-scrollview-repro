@@ -9,7 +9,7 @@ import {
   type VoiceOverLoggerNativeModule,
   type VoiceOverNativeRecord,
 } from '../../modules/voiceover-logger';
-import type { ListEngine } from '../state/groceryReducer';
+import { DEFAULT_KEYBOARD_FOCUS_WRAPPERS, type ListEngine } from '../state/groceryReducer';
 
 export type NavigatorTimelineName = 'tabs' | 'groceries-stack' | 'settings-stack';
 
@@ -22,9 +22,11 @@ export type VoiceOverTimelineRecord =
       eventName: string;
       routeName: string;
       isClosing: boolean | null;
+      keyboardFocusWrappers: boolean;
     }
   | { kind: 'screenReader'; timestampMs: number; isEnabled: boolean }
-  | { kind: 'listEngine'; timestampMs: number; engine: ListEngine; phase: 'mount' | 'unmount' };
+  | { kind: 'listEngine'; timestampMs: number; engine: ListEngine; phase: 'mount' | 'unmount' }
+  | { kind: 'keyboardFocusWrappers'; timestampMs: number; isEnabled: boolean };
 
 type NavigationTimelineListener = (event: { data?: unknown }) => void;
 
@@ -46,6 +48,8 @@ const ASSISTIVE_TECHNOLOGY_SUFFIX = 'Identifier';
 const MISSING_VALUE = '-';
 
 const timelineLogger: VoiceOverLoggerNativeModule | null = __DEV__ ? VoiceOverLogger : null;
+
+let keyboardFocusWrappersForTimeline = DEFAULT_KEYBOARD_FOCUS_WRAPPERS;
 
 export function decodeAccessibilityTraits(
   traitsHex: string,
@@ -88,11 +92,14 @@ function describeRecord(
       return `screenReader enabled=${record.isEnabled}`;
     case 'listEngine':
       return `listEngine ${record.engine} ${record.phase}`;
+    case 'keyboardFocusWrappers':
+      return `setting keyboardFocusWrappers=${describeOnOff(record.isEnabled)}`;
     case 'navigation':
       return joinFields([
         `nav ${record.navigator} ${record.eventName}`,
         `route=${record.routeName}`,
         record.isClosing === null ? null : `closing=${record.isClosing}`,
+        `wrappers=${describeOnOff(record.keyboardFocusWrappers)}`,
       ]);
   }
 }
@@ -140,11 +147,16 @@ function describeHostViewState(hostView: HostViewDescription): string {
     `alpha=${hostView.effectiveAlpha.toFixed(2)}`,
     `vc=${hostView.viewControllerClass ?? MISSING_VALUE}`,
     `vcVisible=${hostView.isViewControllerVisible ?? MISSING_VALUE}`,
+    `kbWrapper=${hostView.keyboardFocusWrapperClass ?? 'none'}`,
   ]);
 }
 
 function shortenAssistiveTechnology(identifier: string): string {
   return identifier.replace(ASSISTIVE_TECHNOLOGY_PREFIX, '').replace(ASSISTIVE_TECHNOLOGY_SUFFIX, '');
+}
+
+function describeOnOff(isOn: boolean): string {
+  return isOn ? 'on' : 'off';
 }
 
 function quoteOrDash(text: string | null): string {
@@ -186,6 +198,7 @@ function createNavigationTimelineListeners<EventName extends string>(
             eventName,
             routeName: route.name,
             isClosing: readClosingFlag(event.data),
+            keyboardFocusWrappers: keyboardFocusWrappersForTimeline,
           }),
       ])
     ) as Partial<Record<EventName, NavigationTimelineListener>>;
@@ -214,6 +227,15 @@ export function createListEngineLifecycleRef(
     logPhase('mount');
     return () => logPhase('unmount');
   };
+}
+
+export function logKeyboardFocusWrappersSetting(isEnabled: boolean): void {
+  keyboardFocusWrappersForTimeline = isEnabled;
+  const logger = timelineLogger;
+  if (!logger) {
+    return;
+  }
+  printRecord(logger, { kind: 'keyboardFocusWrappers', timestampMs: logger.nowMs(), isEnabled });
 }
 
 export function useVoiceOverTimeline(): void {

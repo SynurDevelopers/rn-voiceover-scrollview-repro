@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { FocusablePressable, FocusGroup } from '../../../../src/components/focusable';
 import { useGroceries } from '../../../../src/state/GroceryContext';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../../../../src/theme/tokens';
 
@@ -16,101 +17,106 @@ export default function GroceryItemDetailScreen() {
     return (
       <View style={styles.missingWrap}>
         <Text style={styles.missingTitle}>Item not found</Text>
-        <Pressable
+        <FocusablePressable
           onPress={() => router.back()}
           style={styles.primaryButton}
           accessibilityRole="button"
           accessibilityLabel="Back to grocery list"
         >
           <Text style={styles.primaryButtonText}>Back to Groceries</Text>
-        </Pressable>
+        </FocusablePressable>
       </View>
     );
   }
 
   return (
-    <ScrollView
-      testID="item-detail-scroll-view"
-      style={styles.scroll}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-    >
-      <Stack.Screen options={{ title: item.name }} />
-      <View style={styles.heroCard}>
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>{item.category}</Text>
-        </View>
-        <Text style={styles.title} accessibilityRole="header">
-          {item.name}
-        </Text>
-        <Text style={styles.meta}>
-          {item.quantity} · {item.aisle}
-        </Text>
+    <FocusGroup style={styles.screen} testID="item-detail-focus-group">
+      <ScrollView
+        testID="item-detail-scroll-view"
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+      >
+        <Stack.Screen options={{ title: item.name }} />
+        <View style={styles.heroCard}>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{item.category}</Text>
+          </View>
+          <Text style={styles.title} accessibilityRole="header">
+            {item.name}
+          </Text>
+          <Text style={styles.meta}>
+            {item.quantity} · {item.aisle}
+          </Text>
 
-        <Pressable
-          onPress={() => toggleItem(item.id)}
-          style={({ pressed }) => [
-            styles.statusButton,
-            item.checked ? styles.statusButtonChecked : styles.statusButtonPending,
-            pressed && styles.pressed,
-          ]}
-          accessibilityRole="button"
-          accessibilityState={{ selected: item.checked }}
-          accessibilityLabel={
-            item.checked ? 'Marked as purchased. Tap to mark needed.' : 'Mark item as purchased'
-          }
-          testID="detail-toggle-purchased"
-        >
-          <Ionicons
-            name={item.checked ? 'checkmark-circle' : 'ellipse-outline'}
-            size={20}
-            color={item.checked ? colors.surface : colors.accentInk}
-          />
-          <Text
-            style={[
-              styles.statusButtonText,
-              item.checked ? styles.statusButtonTextChecked : styles.statusButtonTextPending,
+          <FocusablePressable
+            onPress={() => toggleItem(item.id)}
+            style={({ pressed }) => [
+              styles.statusButton,
+              item.checked ? styles.statusButtonChecked : styles.statusButtonPending,
+              pressed && styles.pressed,
             ]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: item.checked }}
+            accessibilityLabel={
+              item.checked ? 'Marked as purchased. Tap to mark needed.' : 'Mark item as purchased'
+            }
+            testID="detail-toggle-purchased"
           >
-            {item.checked ? 'Purchased' : 'Mark as Purchased'}
-          </Text>
-        </Pressable>
-      </View>
-
-      <Pressable
-        onPress={() => router.push(`/(tabs)/(groceries)/item/${item.id}/notes`)}
-        style={({ pressed }) => [styles.notesCard, pressed && styles.pressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Shopping notes"
-        accessibilityValue={{ text: item.notes }}
-        accessibilityHint="Opens the notes editor"
-        testID="detail-open-notes"
-      >
-        <View style={styles.notesPreview}>
-          <Text style={styles.sectionLabel}>Shopping Notes</Text>
-          <Text style={styles.notesText} numberOfLines={2}>
-            {item.notes}
-          </Text>
+            <Ionicons
+              name={item.checked ? 'checkmark-circle' : 'ellipse-outline'}
+              size={20}
+              color={item.checked ? colors.surface : colors.accentInk}
+            />
+            <Text
+              style={[
+                styles.statusButtonText,
+                item.checked ? styles.statusButtonTextChecked : styles.statusButtonTextPending,
+              ]}
+            >
+              {item.checked ? 'Purchased' : 'Mark as Purchased'}
+            </Text>
+          </FocusablePressable>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
-      </Pressable>
 
-      <Pressable
-        onPress={() => router.back()}
-        style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
-        accessibilityRole="button"
-        accessibilityLabel="Return to grocery list"
-        testID="detail-back-button"
-      >
-        <Ionicons name="arrow-back" size={18} color={colors.accentInk} />
-        <Text style={styles.secondaryButtonText}>Back to Grocery List</Text>
-      </Pressable>
-    </ScrollView>
+        <FocusablePressable
+          onPress={() => router.push(`/(tabs)/(groceries)/item/${item.id}/notes`)}
+          style={({ pressed }) => [styles.notesCard, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Shopping notes"
+          accessibilityValue={{ text: item.notes }}
+          accessibilityHint="Opens the notes editor"
+          testID="detail-open-notes"
+        >
+          <View style={styles.notesPreview}>
+            <Text style={styles.sectionLabel}>Shopping Notes</Text>
+            <Text style={styles.notesText} numberOfLines={2}>
+              {item.notes}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
+        </FocusablePressable>
+
+        <FocusablePressable
+          onPress={() => router.back()}
+          style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}
+          accessibilityRole="button"
+          accessibilityLabel="Return to grocery list"
+          testID="detail-back-button"
+        >
+          <Ionicons name="arrow-back" size={18} color={colors.accentInk} />
+          <Text style={styles.secondaryButtonText}>Back to Grocery List</Text>
+        </FocusablePressable>
+      </ScrollView>
+    </FocusGroup>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   scroll: {
     flex: 1,
     backgroundColor: colors.canvas,

@@ -1,5 +1,6 @@
 import {
   createInitialGroceryState,
+  DEFAULT_KEYBOARD_FOCUS_WRAPPERS,
   DEFAULT_LIST_ENGINE,
   groceryReducer,
   selectFlattenedGroceryRows,
@@ -115,6 +116,22 @@ describe('groceryReducer', () => {
     const reset = groceryReducer(state, { type: 'RESET_DEMO_DATA' });
     expect(reset.settings.listEngine).toBe('flashlist');
     expect(reset.settings.showCheckedItems).toBe(true);
+  });
+
+  it('starts with keyboard focus wrappers on, switches them off alone, and resets them back on', () => {
+    const initial = createInitialGroceryState();
+    expect(initial.settings.keyboardFocusWrappers).toBe(DEFAULT_KEYBOARD_FOCUS_WRAPPERS);
+    expect(initial.settings.keyboardFocusWrappers).toBe(true);
+
+    const wrappersOff = groceryReducer(initial, {
+      type: 'SET_KEYBOARD_FOCUS_WRAPPERS',
+      value: false,
+    });
+    expect(wrappersOff.settings).toEqual({ ...initial.settings, keyboardFocusWrappers: false });
+    expect(wrappersOff.items).toBe(initial.items);
+
+    const reset = groceryReducer(wrappersOff, { type: 'RESET_DEMO_DATA' });
+    expect(reset.settings.keyboardFocusWrappers).toBe(true);
   });
 
   it('flattens Full grouped rows into 4 section headers and 18 items with stable keys and section boundaries', () => {

@@ -11,6 +11,27 @@ import SettingsScreen from '../app/(tabs)/(settings)/index';
 import ReproGuideScreen from '../app/(tabs)/(settings)/repro-guide';
 import PinnedEnvironmentScreen from '../app/(tabs)/(settings)/environment';
 
+type HostNode = {
+  type: string;
+  props: Record<string, unknown>;
+  queryAll: (predicate: (node: HostNode) => boolean) => HostNode[];
+};
+
+const ACCESSIBILITY_PROP_NAMES = [
+  'accessibilityRole',
+  'accessibilityLabel',
+  'accessibilityState',
+  'testID',
+] as const;
+
+function pickAccessibilityProps(node: { props: Record<string, unknown> }) {
+  return Object.fromEntries(ACCESSIBILITY_PROP_NAMES.map((name) => [name, node.props[name]]));
+}
+
+function countHostNodes(root: HostNode, hostType: string) {
+  return root.queryAll((node) => node.type === hostType).length;
+}
+
 type FiberNode = {
   type?: unknown;
   elementType?: unknown;
@@ -130,6 +151,7 @@ describe('PantryList screens', () => {
     expect(StyleSheet.flatten(plainScroll.props.contentContainerStyle)).toEqual(flashContentStyle);
 
     await fireEvent.press(getByTestId('engine-flashlist'));
+    await flushAnimationFrame();
     expect(getByTestId('groceries-flash-list')).toBeTruthy();
     expect(queryByTestId('groceries-scroll-view')).toBeNull();
     expect(container.queryAll((node) => node.type === 'RCTScrollView')).toHaveLength(1);
@@ -245,6 +267,7 @@ describe('PantryList screens', () => {
     expect(getByTestId('add-item-input').props.value).toBe('Oats');
 
     await fireEvent.press(getByTestId('engine-flashlist'));
+    await flushAnimationFrame();
     expect(getByTestId('add-item-input').props.value).toBe('Oats');
   });
 
@@ -321,14 +344,47 @@ describe('PantryList screens', () => {
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/(settings)/repro-guide');
   });
 
-  it('renders ReproGuideScreen with deep paths, 2x2 matrix, interpretation, and unverified status', async () => {
+  it('switches every focusable control between library wrappers and plain components from Settings', async () => {
+    const { container, getByTestId, getByText } = await renderWithProvider(
+      <>
+        <SettingsScreen />
+        <GroceriesScreen />
+      </>
+    );
+    const root = container as unknown as HostNode;
+    const wrappersSwitch = getByTestId('switch-keyboard-focus-wrappers');
+    const engineOptionPropsWithWrappers = pickAccessibilityProps(getByTestId('engine-flashlist'));
+
+    expect(wrappersSwitch.props.value).toBe(true);
+    expect(wrappersSwitch.props.accessibilityLabel).toBe('Keyboard Focus Wrappers');
+    expect(getByText('Keyboard focus wrappers: On')).toBeTruthy();
+    expect(countHostNodes(root, 'ExternalKeyboardView')).toBeGreaterThan(20);
+    expect(countHostNodes(root, 'TextInputFocusWrapper')).toBe(1);
+    expect(countHostNodes(root, 'KeyboardFocusGroup')).toBe(2);
+
+    await fireEvent(wrappersSwitch, 'valueChange', false);
+    await flushAnimationFrame();
+
+    expect(getByTestId('switch-keyboard-focus-wrappers').props.value).toBe(false);
+    expect(getByText('Keyboard focus wrappers: Off')).toBeTruthy();
+    expect(countHostNodes(root, 'ExternalKeyboardView')).toBe(0);
+    expect(countHostNodes(root, 'TextInputFocusWrapper')).toBe(0);
+    expect(countHostNodes(root, 'KeyboardFocusGroup')).toBe(0);
+    expect(pickAccessibilityProps(getByTestId('engine-flashlist'))).toEqual(
+      engineOptionPropsWithWrappers
+    );
+    expect(StyleSheet.flatten(getByTestId('item-row-avocados').props.style).minHeight).toBe(44);
+  });
+
+  it('renders ReproGuideScreen with deep paths, the 2x2x2 matrix, interpretation, and unverified status', async () => {
     const { getByTestId, getByText, getAllByText } = await renderWithProvider(<ReproGuideScreen />);
 
     expect(getByTestId('repro-guide-scroll-view')).toBeTruthy();
     expect(getByText('Deep Navigation Paths')).toBeTruthy();
     expect(getByText(/Groceries -> item -> Shopping Notes/)).toBeTruthy();
     expect(getByText(/inWindow=false/)).toBeTruthy();
-    expect(getByText('2x2 Isolation Matrix')).toBeTruthy();
+    expect(getByText('Isolation Matrix: engine × length × wrappers')).toBeTruthy();
+    expect(getByText(/stale focus only with wrappers on/i)).toBeTruthy();
     expect(getByText(/FlashList \+ Full/i)).toBeTruthy();
     expect(getByText(/FlashList \+ Short/i)).toBeTruthy();
     expect(getByText(/ScrollView \+ Full/i)).toBeTruthy();
@@ -350,6 +406,8 @@ describe('PantryList screens', () => {
     expect(getByText('react/react-native#60838')).toBeTruthy();
     expect(getByText('@shopify/flash-list')).toBeTruthy();
     expect(getByText('2.0.2')).toBeTruthy();
+    expect(getByText('react-native-external-keyboard')).toBeTruthy();
+    expect(getByText('0.6.7')).toBeTruthy();
 
     await fireEvent.press(getByTestId('environment-jump-to-groceries'));
     expect(mockNavigate).toHaveBeenCalledWith('(groceries)');

@@ -1,6 +1,7 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
+import { FocusableTextInput, FocusGroup } from '../../../../../src/components/focusable';
 import { JumpToTabButton } from '../../../../../src/components/JumpToTabButton';
 import { useGroceries } from '../../../../../src/state/GroceryContext';
 import { colors, radii, spacing } from '../../../../../src/theme/tokens';
@@ -12,43 +13,48 @@ export default function GroceryItemNotesScreen() {
   const item = state.items.find((entry) => entry.id === id);
 
   return (
-    <ScrollView
-      testID="item-notes-scroll-view"
-      style={styles.scroll}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-    >
-      {item ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionLabel} accessibilityRole="header">
-            {item.name}
-          </Text>
-          <TextInput
-            value={item.notes}
-            onChangeText={(text) => updateItemNotes(item.id, text)}
-            multiline
-            placeholder="Add notes for this item..."
-            placeholderTextColor={colors.inkMuted}
-            style={styles.notesInput}
-            accessibilityLabel="Shopping notes"
-            testID="notes-input"
-          />
-        </View>
-      ) : (
-        <Text style={styles.missingTitle}>Item not found</Text>
-      )}
+    <FocusGroup style={styles.screen} testID="item-notes-focus-group">
+      <ScrollView
+        testID="item-notes-scroll-view"
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+        keyboardShouldPersistTaps="handled"
+      >
+        {item ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionLabel} accessibilityRole="header">
+              {item.name}
+            </Text>
+            <FocusableTextInput
+              value={item.notes}
+              onChangeText={(text) => updateItemNotes(item.id, text)}
+              multiline
+              placeholder="Add notes for this item..."
+              placeholderTextColor={colors.inkMuted}
+              style={styles.notesInput}
+              accessibilityLabel="Shopping notes"
+              testID="notes-input"
+            />
+          </View>
+        ) : (
+          <Text style={styles.missingTitle}>Item not found</Text>
+        )}
 
-      <JumpToTabButton
-        tab="(settings)"
-        title="Jump to Settings tab"
-        testID="notes-jump-to-settings"
-      />
-    </ScrollView>
+        <JumpToTabButton
+          tab="(settings)"
+          title="Jump to Settings tab"
+          testID="notes-jump-to-settings"
+        />
+      </ScrollView>
+    </FocusGroup>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   scroll: {
     flex: 1,
     backgroundColor: colors.canvas,

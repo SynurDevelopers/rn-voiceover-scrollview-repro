@@ -1,6 +1,7 @@
 import UIKit
 
 private let maximumContainerHops = 12
+private let keyboardFocusLibraryClassPrefix = "RNCEKV"
 
 enum AccessibilityTraitNames {
   static var hexMaskByName: [String: String] {
@@ -89,7 +90,15 @@ enum FocusedElementInspector {
       "effectiveAlpha": Double(ancestors.reduce(CGFloat(1)) { $0 * $1.alpha }),
       "viewControllerClass": owningViewController.map { NSStringFromClass(type(of: $0)) },
       "isViewControllerVisible": owningViewController.map(isVisibleInHierarchy),
+      "keyboardFocusWrapperClass": nearestKeyboardFocusLibraryClass(in: ancestors),
     ]
+  }
+
+  private static func nearestKeyboardFocusLibraryClass(in ancestors: [UIView]) -> String? {
+    ancestors
+      .lazy
+      .map { NSStringFromClass(type(of: $0)) }
+      .first { $0.hasPrefix(keyboardFocusLibraryClassPrefix) }
   }
 
   private static func isVisibleInHierarchy(_ viewController: UIViewController) -> Bool {

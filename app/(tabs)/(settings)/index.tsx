@@ -1,6 +1,7 @@
 import React from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { FocusGroup } from '../../../src/components/focusable';
 import { SettingRow } from '../../../src/components/SettingRow';
 import { useGroceries } from '../../../src/state/GroceryContext';
 import { colors, radii, spacing } from '../../../src/theme/tokens';
@@ -13,6 +14,7 @@ export default function SettingsScreen() {
     setShowChecked,
     setGroupByAisle,
     setShortListMode,
+    setKeyboardFocusWrappers,
     resetDemoData,
   } = useGroceries();
 
@@ -28,84 +30,98 @@ export default function SettingsScreen() {
   };
 
   return (
-    <ScrollView
-      testID="settings-scroll-view"
-      style={styles.scroll}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-    >
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          List Preferences
-        </Text>
-        <View style={styles.card}>
-          <SettingRow
-            kind="switch"
-            icon="checkmark-done-outline"
-            title="Show Checked Items"
-            subtitle="Keep purchased groceries visible in the list"
-            value={state.settings.showCheckedItems}
-            onValueChange={setShowChecked}
-            testID="switch-show-checked"
-          />
-          <SettingRow
-            kind="switch"
-            icon="albums-outline"
-            title="Group by Aisle"
-            subtitle="Organize groceries into Produce, Dairy, Bakery, and Pantry"
-            value={state.settings.groupByAisle}
-            onValueChange={setGroupByAisle}
-            testID="switch-group-aisle"
-          />
-          <SettingRow
-            kind="switch"
-            icon="resize-outline"
-            title="Short List Mode (Single Page)"
-            subtitle="Show 4 items so the list fits one screen (Page 1 of 1)"
-            value={state.settings.shortListMode}
-            onValueChange={setShortListMode}
-            isLast
-            testID="switch-short-list"
-          />
+    <FocusGroup style={styles.screen} testID="settings-focus-group">
+      <ScrollView
+        testID="settings-scroll-view"
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        contentInsetAdjustmentBehavior="automatic"
+      >
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            List Preferences
+          </Text>
+          <View style={styles.card}>
+            <SettingRow
+              kind="switch"
+              icon="checkmark-done-outline"
+              title="Show Checked Items"
+              subtitle="Keep purchased groceries visible in the list"
+              value={state.settings.showCheckedItems}
+              onValueChange={setShowChecked}
+              testID="switch-show-checked"
+            />
+            <SettingRow
+              kind="switch"
+              icon="albums-outline"
+              title="Group by Aisle"
+              subtitle="Organize groceries into Produce, Dairy, Bakery, and Pantry"
+              value={state.settings.groupByAisle}
+              onValueChange={setGroupByAisle}
+              testID="switch-group-aisle"
+            />
+            <SettingRow
+              kind="switch"
+              icon="resize-outline"
+              title="Short List Mode (Single Page)"
+              subtitle="Show 4 items so the list fits one screen (Page 1 of 1)"
+              value={state.settings.shortListMode}
+              onValueChange={setShortListMode}
+              testID="switch-short-list"
+            />
+            <SettingRow
+              kind="switch"
+              icon="keypad-outline"
+              title="Keyboard Focus Wrappers"
+              subtitle="Wrap controls in react-native-external-keyboard focus views"
+              value={state.settings.keyboardFocusWrappers}
+              onValueChange={setKeyboardFocusWrappers}
+              isLast
+              testID="switch-keyboard-focus-wrappers"
+            />
+          </View>
         </View>
-      </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          Diagnostics & Data
-        </Text>
-        <View style={styles.card}>
-          <SettingRow
-            kind="link"
-            icon="accessibility-outline"
-            title="VoiceOver Repro Guide"
-            subtitle="Step-by-step protocol for react/react-native#60838"
-            valueLabel="Issue #60838"
-            onPress={() => router.push('/(tabs)/(settings)/repro-guide')}
-            testID="link-repro-guide"
-          />
-          <SettingRow
-            kind="link"
-            icon="refresh-outline"
-            title="Reset Demo Groceries"
-            subtitle={`Currently ${counts.total} items in active view`}
-            onPress={handleReset}
-            destructive
-            isLast
-            testID="button-reset-demo"
-          />
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
+            Diagnostics & Data
+          </Text>
+          <View style={styles.card}>
+            <SettingRow
+              kind="link"
+              icon="accessibility-outline"
+              title="VoiceOver Repro Guide"
+              subtitle="Step-by-step protocol for react/react-native#60838"
+              valueLabel="Issue #60838"
+              onPress={() => router.push('/(tabs)/(settings)/repro-guide')}
+              testID="link-repro-guide"
+            />
+            <SettingRow
+              kind="link"
+              icon="refresh-outline"
+              title="Reset Demo Groceries"
+              subtitle={`Currently ${counts.total} items in active view`}
+              onPress={handleReset}
+              destructive
+              isLast
+              testID="button-reset-demo"
+            />
+          </View>
         </View>
-      </View>
 
-      <Text style={styles.footer}>
-        Expo SDK 57 · React Native 0.86.3 · Fabric{'\n'}
-        Two mounted stacks via JS Tabs
-      </Text>
-    </ScrollView>
+        <Text style={styles.footer}>
+          Expo SDK 57 · React Native 0.86.3 · Fabric{'\n'}
+          Two mounted stacks via JS Tabs
+        </Text>
+      </ScrollView>
+    </FocusGroup>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   scroll: {
     flex: 1,
     backgroundColor: colors.canvas,

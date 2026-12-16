@@ -7,6 +7,7 @@ import {
   createTabTimelineListeners,
   decodeAccessibilityTraits,
   formatVoiceOverRecord,
+  logKeyboardFocusWrappersSetting,
   useVoiceOverTimeline,
   type VoiceOverTimelineRecord,
 } from '../src/debug/voiceOverLog';
@@ -33,6 +34,7 @@ const DETACHED_BACK_BUTTON: FocusedElementDescription = {
     effectiveAlpha: 1,
     viewControllerClass: 'RNSScreen',
     isViewControllerVisible: false,
+    keyboardFocusWrapperClass: null,
   },
 };
 
@@ -70,11 +72,11 @@ describe('formatVoiceOverRecord', () => {
     expect(formatVoiceOverRecord(STALE_BACK_BUTTON_FOCUS, TRAIT_MASKS)).toBe(
       '[VO 12345.6ms] focus label="Settings" traits=button class=_UIButtonBarButton ' +
         'frame=(8,47 97x44) inWindow=false hidden=false alpha=1.00 vc=RNSScreen vcVisible=false ' +
-        'by=VoiceOver'
+        'kbWrapper=none by=VoiceOver'
     );
   });
 
-  it('prints value, hint, testID, and the host view class for a non-view element', () => {
+  it('prints value, hint, testID, host view class, and enclosing library view for a non-view element', () => {
     const record: VoiceOverTimelineRecord = {
       kind: 'focus',
       timestampMs: 20,
@@ -94,6 +96,7 @@ describe('formatVoiceOverRecord', () => {
           effectiveAlpha: 0.5,
           viewControllerClass: null,
           isViewControllerVisible: null,
+          keyboardFocusWrapperClass: 'RNCEKVExternalKeyboardView',
         },
       },
     };
@@ -101,7 +104,8 @@ describe('formatVoiceOverRecord', () => {
     expect(formatVoiceOverRecord(record, TRAIT_MASKS)).toBe(
       '[VO 20.0ms] focus label="Say \\"hi\\"" value="3 of 18" hint="Double tap to open" ' +
         'id=groceries-flash-list traits=header class=UIAccessibilityElement ' +
-        'view=RCTParagraphComponentView inWindow=true hidden=false alpha=0.50 vc=- vcVisible=-'
+        'view=RCTParagraphComponentView inWindow=true hidden=false alpha=0.50 vc=- vcVisible=- ' +
+        'kbWrapper=RNCEKVExternalKeyboardView'
     );
   });
 
@@ -136,8 +140,9 @@ describe('formatVoiceOverRecord', () => {
         eventName: 'transitionStart',
         routeName: 'repro-guide',
         isClosing: true,
+        keyboardFocusWrappers: true,
       },
-      '[VO 100.0ms] nav settings-stack transitionStart route=repro-guide closing=true',
+      '[VO 100.0ms] nav settings-stack transitionStart route=repro-guide closing=true wrappers=on',
     ],
     [
       {
@@ -147,8 +152,9 @@ describe('formatVoiceOverRecord', () => {
         eventName: 'tabPress',
         routeName: '(groceries)',
         isClosing: null,
+        keyboardFocusWrappers: false,
       },
-      '[VO 101.0ms] nav tabs tabPress route=(groceries)',
+      '[VO 101.0ms] nav tabs tabPress route=(groceries) wrappers=off',
     ],
     [
       { kind: 'announcement', timestampMs: 102, announcement: 'Settings', wasSuccessful: true },
@@ -170,6 +176,10 @@ describe('formatVoiceOverRecord', () => {
       { kind: 'listEngine', timestampMs: 106, engine: 'flashlist', phase: 'mount' },
       '[VO 106.0ms] listEngine flashlist mount',
     ],
+    [
+      { kind: 'keyboardFocusWrappers', timestampMs: 107, isEnabled: false },
+      '[VO 107.0ms] setting keyboardFocusWrappers=off',
+    ],
   ])('prints %o as one line', (record, expectedLine) => {
     expect(formatVoiceOverRecord(record, TRAIT_MASKS)).toBe(expectedLine);
   });
@@ -180,6 +190,15 @@ describe('without the VoiceOverLogger native module (Jest, builds without the po
     expect(createTabTimelineListeners()).toBeUndefined();
     expect(createStackTimelineListeners('groceries-stack')).toBeUndefined();
     expect(createListEngineLifecycleRef('scrollview')).toBeUndefined();
+  });
+
+  it('prints nothing when the keyboard focus wrappers setting changes', () => {
+    const consoleLogSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+
+    logKeyboardFocusWrappersSetting(false);
+
+    expect(consoleLogSpy).not.toHaveBeenCalled();
+    consoleLogSpy.mockRestore();
   });
 
   it('subscribes to nothing and logs nothing when the timeline hook mounts', async () => {
@@ -243,8 +262,21 @@ describe('with the VoiceOverLogger native module present', () => {
     });
 
     expect(consoleLogSpy).toHaveBeenCalledWith(
-      '[VO 500.0ms] nav settings-stack transitionStart route=repro-guide closing=true'
+      '[VO 500.0ms] nav settings-stack transitionStart route=repro-guide closing=true wrappers=on'
     );
+  });
+
+  it('logs a keyboard focus wrappers change and tags later navigation records with it', () => {
+    const { timeline } = loadTimelineWithFakeNativeModule();
+    const listenersForRoute = timeline.createTabTimelineListeners();
+
+    timeline.logKeyboardFocusWrappersSetting(false);
+    listenersForRoute?.({ route: { name: '(groceries)' } }).tabPress?.({});
+
+    expect(consoleLogSpy.mock.calls).toEqual([
+      ['[VO 500.0ms] setting keyboardFocusWrappers=off'],
+      ['[VO 500.0ms] nav tabs tabPress route=(groceries) wrappers=off'],
+    ]);
   });
 
   it('logs list engine mount and unmount through the ref callback cleanup', () => {

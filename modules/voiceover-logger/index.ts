@@ -16,6 +16,7 @@ export type HostViewDescription = {
   effectiveAlpha: number;
   viewControllerClass: string | null;
   isViewControllerVisible: boolean | null;
+  keyboardFocusWrapperClass: string | null;
 };
 
 export type FocusedElementDescription = {

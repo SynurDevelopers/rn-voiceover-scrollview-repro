@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { FocusGroup } from '../../../src/components/focusable';
 import { GroceriesListHeader } from '../../../src/components/GroceriesListHeader';
 import { GroceryRow } from '../../../src/components/GroceryRow';
 import { createListEngineLifecycleRef } from '../../../src/debug/voiceOverLog';
@@ -96,7 +97,7 @@ export default function GroceriesScreen() {
     [handleOpenDetail, toggleItem]
   );
 
-  const { shortListMode, listEngine } = state.settings;
+  const { shortListMode, listEngine, keyboardFocusWrappers } = state.settings;
 
   const headerElement = (
     <GroceriesListHeader
@@ -111,59 +112,67 @@ export default function GroceriesScreen() {
       draftName={draftName}
       onChangeDraftName={setDraftName}
       onAddItem={handleAdd}
+      keyboardFocusWrappers={keyboardFocusWrappers}
     />
   );
 
   const emptyElement = <GroceriesEmptyState />;
 
-  return listEngine === 'flashlist' ? (
-    <FlashList<GroceryListRow>
-      testID="groceries-flash-list"
-      ref={LOG_FLASHLIST_LIFECYCLE}
-      {...SHARED_SCROLL_PROPS}
-      data={flattenedRows}
-      keyExtractor={extractRowKey}
-      getItemType={getRowType}
-      renderItem={renderFlashListRow}
-      ListHeaderComponent={headerElement}
-      ListEmptyComponent={emptyElement}
-    />
-  ) : (
-    <ScrollView
-      testID="groceries-scroll-view"
-      ref={LOG_SCROLLVIEW_LIFECYCLE}
-      {...SHARED_SCROLL_PROPS}
-    >
-      {headerElement}
-
-      {sections.length === 0 ? (
-        emptyElement
+  return (
+    <FocusGroup style={styles.screen} testID="groceries-focus-group">
+      {listEngine === 'flashlist' ? (
+        <FlashList<GroceryListRow>
+          testID="groceries-flash-list"
+          ref={LOG_FLASHLIST_LIFECYCLE}
+          {...SHARED_SCROLL_PROPS}
+          data={flattenedRows}
+          keyExtractor={extractRowKey}
+          getItemType={getRowType}
+          renderItem={renderFlashListRow}
+          ListHeaderComponent={headerElement}
+          ListEmptyComponent={emptyElement}
+        />
       ) : (
-        sections.map((section) => (
-          <View key={section.title} style={styles.section}>
-            {!shortListMode ? (
-              <GroceriesSectionHeader title={section.title} count={section.items.length} />
-            ) : null}
+        <ScrollView
+          testID="groceries-scroll-view"
+          ref={LOG_SCROLLVIEW_LIFECYCLE}
+          {...SHARED_SCROLL_PROPS}
+        >
+          {headerElement}
 
-            <View style={styles.card}>
-              {section.items.map((item, idx) => (
-                <GroceryRow
-                  key={item.id}
-                  item={item}
-                  isLast={idx === section.items.length - 1}
-                  onToggle={toggleItem}
-                  onOpenDetail={handleOpenDetail}
-                />
-              ))}
-            </View>
-          </View>
-        ))
+          {sections.length === 0 ? (
+            emptyElement
+          ) : (
+            sections.map((section) => (
+              <View key={section.title} style={styles.section}>
+                {!shortListMode ? (
+                  <GroceriesSectionHeader title={section.title} count={section.items.length} />
+                ) : null}
+
+                <View style={styles.card}>
+                  {section.items.map((item, idx) => (
+                    <GroceryRow
+                      key={item.id}
+                      item={item}
+                      isLast={idx === section.items.length - 1}
+                      onToggle={toggleItem}
+                      onOpenDetail={handleOpenDetail}
+                    />
+                  ))}
+                </View>
+              </View>
+            ))
+          )}
+        </ScrollView>
       )}
-    </ScrollView>
+    </FocusGroup>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+  },
   scroll: {
     flex: 1,
     backgroundColor: colors.canvas,

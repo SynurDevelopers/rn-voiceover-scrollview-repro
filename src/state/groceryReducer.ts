@@ -11,12 +11,15 @@ export type ListEngine = 'flashlist' | 'scrollview';
 
 export const DEFAULT_LIST_ENGINE: ListEngine = 'flashlist';
 
+export const DEFAULT_KEYBOARD_FOCUS_WRAPPERS = true;
+
 export interface GrocerySettings {
   showCheckedItems: boolean;
   groupByAisle: boolean;
   /** When true, only 4 items render so the list fits on one screen ("Page 1 of 1"). */
   shortListMode: boolean;
   listEngine: ListEngine;
+  keyboardFocusWrappers: boolean;
 }
 
 export interface GroceryState {
@@ -34,6 +37,7 @@ export type GroceryAction =
   | { type: 'SET_GROUP_BY_AISLE'; value: boolean }
   | { type: 'SET_SHORT_LIST_MODE'; value: boolean }
   | { type: 'SET_LIST_ENGINE'; engine: ListEngine }
+  | { type: 'SET_KEYBOARD_FOCUS_WRAPPERS'; value: boolean }
   | { type: 'RESET_DEMO_DATA' };
 
 export const INITIAL_SETTINGS: GrocerySettings = {
@@ -41,6 +45,7 @@ export const INITIAL_SETTINGS: GrocerySettings = {
   groupByAisle: true,
   shortListMode: false,
   listEngine: DEFAULT_LIST_ENGINE,
+  keyboardFocusWrappers: DEFAULT_KEYBOARD_FOCUS_WRAPPERS,
 };
 
 export function createInitialGroceryState(): GroceryState {
@@ -130,6 +135,12 @@ export function groceryReducer(state: GroceryState, action: GroceryAction): Groc
       return {
         ...state,
         settings: { ...state.settings, listEngine: action.engine },
+      };
+
+    case 'SET_KEYBOARD_FOCUS_WRAPPERS':
+      return {
+        ...state,
+        settings: { ...state.settings, keyboardFocusWrappers: action.value },
       };
 
     case 'RESET_DEMO_DATA':

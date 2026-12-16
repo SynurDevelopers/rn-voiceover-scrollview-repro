@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GROCERY_CATEGORIES } from '../data/demoGroceries';
+import { FocusablePressable, FocusableTextInput } from './focusable';
 import { CategoryFilter, ListEngine, SHORT_LIST_LIMIT } from '../state/groceryReducer';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../theme/tokens';
 
@@ -19,6 +20,7 @@ export interface GroceriesListHeaderProps {
   draftName: string;
   onChangeDraftName: (text: string) => void;
   onAddItem: () => void;
+  keyboardFocusWrappers: boolean;
 }
 
 export function GroceriesListHeader({
@@ -33,6 +35,7 @@ export function GroceriesListHeader({
   draftName,
   onChangeDraftName,
   onAddItem,
+  keyboardFocusWrappers,
 }: GroceriesListHeaderProps) {
   const isFlashList = listEngine === 'flashlist';
 
@@ -46,7 +49,7 @@ export function GroceriesListHeader({
           accessibilityRole="radiogroup"
           accessibilityLabel="List scroll engine"
         >
-          <Pressable
+          <FocusablePressable
             onPress={() => onSelectEngine('flashlist')}
             style={[styles.segmentedOption, isFlashList && styles.segmentedOptionActive]}
             accessibilityRole="radio"
@@ -57,8 +60,8 @@ export function GroceriesListHeader({
             <Text style={[styles.segmentedText, isFlashList && styles.segmentedTextActive]}>
               FlashList
             </Text>
-          </Pressable>
-          <Pressable
+          </FocusablePressable>
+          <FocusablePressable
             onPress={() => onSelectEngine('scrollview')}
             style={[styles.segmentedOption, !isFlashList && styles.segmentedOptionActive]}
             accessibilityRole="radio"
@@ -69,9 +72,13 @@ export function GroceriesListHeader({
             <Text style={[styles.segmentedText, !isFlashList && styles.segmentedTextActive]}>
               ScrollView
             </Text>
-          </Pressable>
+          </FocusablePressable>
         </View>
       </View>
+
+      <Text style={styles.wrappersStatus} testID="keyboard-wrappers-status">
+        Keyboard focus wrappers: {keyboardFocusWrappers ? 'On' : 'Off'}
+      </Text>
 
       <View style={styles.headerRow}>
         <View>
@@ -85,7 +92,7 @@ export function GroceriesListHeader({
           accessibilityRole="radiogroup"
           accessibilityLabel="List length mode"
         >
-          <Pressable
+          <FocusablePressable
             onPress={() => onSelectShortListMode(false)}
             style={[styles.segmentedOption, !shortListMode && styles.segmentedOptionActive]}
             accessibilityRole="radio"
@@ -96,8 +103,8 @@ export function GroceriesListHeader({
             <Text style={[styles.segmentedText, !shortListMode && styles.segmentedTextActive]}>
               Full ({totalItemsCount})
             </Text>
-          </Pressable>
-          <Pressable
+          </FocusablePressable>
+          <FocusablePressable
             onPress={() => onSelectShortListMode(true)}
             style={[styles.segmentedOption, shortListMode && styles.segmentedOptionActive]}
             accessibilityRole="radio"
@@ -108,7 +115,7 @@ export function GroceriesListHeader({
             <Text style={[styles.segmentedText, shortListMode && styles.segmentedTextActive]}>
               Short ({SHORT_LIST_LIMIT})
             </Text>
-          </Pressable>
+          </FocusablePressable>
         </View>
       </View>
 
@@ -117,7 +124,7 @@ export function GroceriesListHeader({
           {CATEGORY_FILTERS.map((category) => {
             const active = selectedCategory === category;
             return (
-              <Pressable
+              <FocusablePressable
                 key={category}
                 onPress={() => onSelectCategory(category)}
                 style={[styles.pill, active && styles.pillActive]}
@@ -127,14 +134,15 @@ export function GroceriesListHeader({
                 testID={`filter-${category}`}
               >
                 <Text style={[styles.pillText, active && styles.pillTextActive]}>{category}</Text>
-              </Pressable>
+              </FocusablePressable>
             );
           })}
         </View>
       ) : null}
 
       <View style={styles.addRow}>
-        <TextInput
+        <FocusableTextInput
+          containerStyle={styles.addInputContainer}
           value={draftName}
           onChangeText={onChangeDraftName}
           placeholder="Add an item..."
@@ -145,7 +153,7 @@ export function GroceriesListHeader({
           accessibilityLabel="Add grocery item"
           testID="add-item-input"
         />
-        <Pressable
+        <FocusablePressable
           onPress={onAddItem}
           disabled={!draftName.trim()}
           style={({ pressed }) => [
@@ -158,7 +166,7 @@ export function GroceriesListHeader({
           testID="add-item-button"
         >
           <Ionicons name="add" size={20} color={colors.surface} />
-        </Pressable>
+        </FocusablePressable>
       </View>
     </View>
   );
@@ -171,6 +179,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: spacing.sm,
     gap: spacing.sm,
+  },
+  wrappersStatus: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: colors.inkSecondary,
+    marginBottom: spacing.sm,
   },
   engineLabel: {
     fontSize: 13,
@@ -246,8 +260,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
-  addInput: {
+  addInputContainer: {
     flex: 1,
+  },
+  addInput: {
     minHeight: MIN_TOUCH_TARGET,
     backgroundColor: colors.surface,
     borderRadius: radii.md,

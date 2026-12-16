@@ -1,11 +1,14 @@
 import React, { createContext, useContext, useMemo, useReducer } from 'react';
+import { KeyboardFocusWrappersProvider } from '../components/focusable';
 import { GroceryCategory } from '../data/demoGroceries';
+import { logKeyboardFocusWrappersSetting } from '../debug/voiceOverLog';
 import {
   CategoryFilter,
   createInitialGroceryState,
   GroceryListRow,
   groceryReducer,
   GrocerySection,
+  INITIAL_SETTINGS,
   GroceryState,
   ListEngine,
   selectFlattenedGroceryRows,
@@ -26,6 +29,7 @@ interface GroceryContextValue {
   setGroupByAisle: (value: boolean) => void;
   setShortListMode: (value: boolean) => void;
   setListEngine: (engine: ListEngine) => void;
+  setKeyboardFocusWrappers: (value: boolean) => void;
   resetDemoData: () => void;
 }
 
@@ -49,11 +53,24 @@ export function GroceryProvider({ children }: { children: React.ReactNode }) {
       setGroupByAisle: (value) => dispatch({ type: 'SET_GROUP_BY_AISLE', value }),
       setShortListMode: (value) => dispatch({ type: 'SET_SHORT_LIST_MODE', value }),
       setListEngine: (engine) => dispatch({ type: 'SET_LIST_ENGINE', engine }),
-      resetDemoData: () => dispatch({ type: 'RESET_DEMO_DATA' }),
+      setKeyboardFocusWrappers: (value) => {
+        dispatch({ type: 'SET_KEYBOARD_FOCUS_WRAPPERS', value });
+        logKeyboardFocusWrappersSetting(value);
+      },
+      resetDemoData: () => {
+        dispatch({ type: 'RESET_DEMO_DATA' });
+        logKeyboardFocusWrappersSetting(INITIAL_SETTINGS.keyboardFocusWrappers);
+      },
     };
   }, [state]);
 
-  return <GroceryContext.Provider value={value}>{children}</GroceryContext.Provider>;
+  return (
+    <GroceryContext.Provider value={value}>
+      <KeyboardFocusWrappersProvider isEnabled={state.settings.keyboardFocusWrappers}>
+        {children}
+      </KeyboardFocusWrappersProvider>
+    </GroceryContext.Provider>
+  );
 }
 
 export function useGroceries(): GroceryContextValue {
