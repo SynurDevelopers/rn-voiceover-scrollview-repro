@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'VoiceOverLogger'
   s.version        = '1.0.0'
-  s.summary        = 'Development-only VoiceOver focus, announcement and status observer for the RN #60838 reproducer.'
+  s.summary        = 'Development-only VoiceOver focus, announcement, status and scroll status observer for the RN #60838 reproducer.'
   s.description    = s.summary
   s.license        = 'MIT'
   s.author         = 'rn-voiceover-scrollview-repro'
@@ -13,7 +13,7 @@ Pod::Spec.new do |s|
 
   s.dependency 'ExpoModulesCore'
 
-  s.source_files = '**/*.swift'
+  s.source_files = '**/*.{h,m,swift}'
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES'
   }

@@ -31,17 +31,33 @@ public final class VoiceOverLoggerModule: Module {
       monotonicNowMs()
     }
 
+    OnCreate {
+      #if DEBUG
+      ScrollViewProbes.shared.install()
+      #endif
+    }
+
     OnStartObserving(voiceOverRecordEvent) {
       self.startObservingAccessibility()
+      self.startForwardingScrollViewProbeRecords()
     }
 
     OnStopObserving(voiceOverRecordEvent) {
       self.stopObservingAccessibility()
+      ScrollViewProbes.shared.setRecordSink(nil)
     }
 
     OnDestroy {
       self.stopObservingAccessibility()
+      ScrollViewProbes.shared.setRecordSink(nil)
     }
+  }
+
+  private func startForwardingScrollViewProbeRecords() {
+    ScrollViewProbes.shared.setRecordSink { [weak self] record in
+      self?.emit(record)
+    }
+    emit(ScrollViewProbes.shared.installRecord())
   }
 
   private func startObservingAccessibility() {

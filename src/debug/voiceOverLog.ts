@@ -10,6 +10,13 @@ import {
   type VoiceOverNativeRecord,
 } from '../../modules/voiceover-logger';
 import { DEFAULT_KEYBOARD_FOCUS_WRAPPERS, type ListEngine } from '../state/groceryReducer';
+import { describeScrollViewProbeRecord } from './scrollViewProbeFormat';
+import {
+  MISSING_VALUE,
+  describeViewController,
+  describeWindowState,
+  joinFields,
+} from './timelineFields';
 
 export type NavigatorTimelineName = 'tabs' | 'groceries-stack' | 'settings-stack';
 
@@ -45,7 +52,6 @@ const STACK_TIMELINE_EVENTS = [
 
 const ASSISTIVE_TECHNOLOGY_PREFIX = 'UIAccessibilityNotification';
 const ASSISTIVE_TECHNOLOGY_SUFFIX = 'Identifier';
-const MISSING_VALUE = '-';
 
 const timelineLogger: VoiceOverLoggerNativeModule | null = __DEV__ ? VoiceOverLogger : null;
 
@@ -101,6 +107,11 @@ function describeRecord(
         record.isClosing === null ? null : `closing=${record.isClosing}`,
         `wrappers=${describeOnOff(record.keyboardFocusWrappers)}`,
       ]);
+    case 'scrollStatusQuery':
+    case 'scrollViewWindow':
+    case 'scrollGeometry':
+    case 'scrollProbeInstall':
+      return describeScrollViewProbeRecord(record);
   }
 }
 
@@ -142,11 +153,9 @@ function describeHostViewClass(element: FocusedElementDescription): string | nul
 
 function describeHostViewState(hostView: HostViewDescription): string {
   return joinFields([
-    `inWindow=${hostView.isInWindow}`,
-    `hidden=${hostView.isHidden}`,
+    describeWindowState(hostView),
     `alpha=${hostView.effectiveAlpha.toFixed(2)}`,
-    `vc=${hostView.viewControllerClass ?? MISSING_VALUE}`,
-    `vcVisible=${hostView.isViewControllerVisible ?? MISSING_VALUE}`,
+    describeViewController(hostView),
     `kbWrapper=${hostView.keyboardFocusWrapperClass ?? 'none'}`,
   ]);
 }
@@ -161,10 +170,6 @@ function describeOnOff(isOn: boolean): string {
 
 function quoteOrDash(text: string | null): string {
   return text === null ? MISSING_VALUE : JSON.stringify(text);
-}
-
-function joinFields(fields: (string | null)[]): string {
-  return fields.filter((field): field is string => field !== null).join(' ');
 }
 
 function printRecord(logger: VoiceOverLoggerNativeModule, record: VoiceOverTimelineRecord): void {

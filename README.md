@@ -89,7 +89,7 @@ The **Keyboard Focus Wrappers** switch (Settings → List Preferences) defaults 
 Development builds log what VoiceOver focuses and announces, and when, next to the navigation events that cause it. Nothing is drawn on screen, because anything visible would itself be read by VoiceOver. Release builds and Jest log nothing.
 
 - **Where:** the Metro console (`npx expo start --dev-client`), and Console.app with the phone selected, filtered by subsystem `dev.synur.voiceoverscrollviewrepro` and category `VoiceOver` (native records only, as JSON, so they show up without Metro).
-- **Source:** a local Expo module in [`modules/voiceover-logger`](./modules/voiceover-logger) observes `UIAccessibility.elementFocusedNotification`, `announcementDidFinishNotification` and `voiceOverStatusDidChangeNotification`. [`src/debug/voiceOverLog.ts`](./src/debug/voiceOverLog.ts) formats them and adds tab, stack, list-engine and keyboard-wrapper setting events.
+- **Source:** a local Expo module in [`modules/voiceover-logger`](./modules/voiceover-logger) observes `UIAccessibility.elementFocusedNotification`, `announcementDidFinishNotification` and `voiceOverStatusDidChangeNotification`, and probes every React Native scroll view (see [Scroll Status Probe](#scroll-status-probe)). [`src/debug/voiceOverLog.ts`](./src/debug/voiceOverLog.ts) formats them and adds tab, stack, list-engine and keyboard-wrapper setting events.
 - **Clock:** every line starts with `[VO <ms>]` from one monotonic clock (`CACurrentMediaTime`), so native and JavaScript lines can be compared directly.
 
 Illustrative lines (made up to show the format, not a recorded result) after popping VoiceOver Repro Guide back to Settings with wrappers on. Timestamps and UIKit class names will differ on your device:
@@ -118,6 +118,64 @@ Reading a focus line:
 | `by` | The assistive technology that moved focus. |
 
 Other lines: `announce "<text>" success=<bool>` (an announcement finished), `voiceOver running=<bool>` and `screenReader enabled=<bool>` (VoiceOver switched on or off), `nav <navigator> <event> route=<name> [closing=<bool>] wrappers=<on|off>` (tab `tabPress`/`focus`/`blur` and stack `transitionStart`/`transitionEnd`/`focus`/`blur`/`beforeRemove`, with the Keyboard Focus Wrappers setting at that moment), `listEngine <flashlist|scrollview> <mount|unmount>`, and `setting keyboardFocusWrappers=<on|off>` (the switch was changed, or Reset Demo Groceries set it back to on).
+
+### Scroll Status Probe
+
+VoiceOver's `"Page X of Y"` is UIKit's default scroll status. UIKit gets it by asking the scroll view's delegate for `accessibilityScrollStatusForScrollView:` (`UIScrollViewAccessibilityDelegate`) and, when the delegate gives no text, working out the page itself. The probe records every time UIKit asks, and which scroll view it asked, so a `"Page X of Y"` on the Caption Panel can be tied to one scroll view and one call path.
+
+How it attaches (development builds only, like the rest of the logger):
+
+- [`VOLScrollViewWindowHook.m`](./modules/voiceover-logger/ios/VOLScrollViewWindowHook.m) hooks `-didMoveToWindow` on `RCTEnhancedScrollView` (the `UIScrollView` inside every Fabric `ScrollView`, and so inside FlashList). It looks the class up by name and imports no React Native header. The original `didMoveToWindow` always runs first.
+- The first time a scroll view enters a window, [`ScrollStatusProbe.swift`](./modules/voiceover-logger/ios/ScrollStatusProbe.swift) is attached to it and lives as long as the scroll view. The probe becomes the scroll view's `delegate`, but only if nothing else already is. `RCTEnhancedScrollView`'s `setDelegate:` also adds it to `delegateSplitter`, so React Native's own scroll delegates keep working.
+- Why `delegate` and not just `delegateSplitter addDelegate:`: UIKit reads the scroll status delegate through `-delegate`, and `RCTEnhancedScrollView` answers that with its public delegate only, which React Native leaves `nil`. A delegate added only to the splitter is never asked.
+- The probe answers `nil`, and UIKit then speaks its default `"Page X of Y"`, as it does with no delegate. Evidence: in the iOS 26.4 simulator runtime, `-[UIScrollViewAccessibility _accessibilityScrollStatus]` uses the delegate's string only when its `length` is non-zero, and otherwise computes the page. **This has not been checked on iOS 27.** Do one A/B run with the probe and one without on the device, and if the wording or timing differs, report it rather than trusting the probe.
+- The probe answers no other delegate method.
+
+Lines it adds:
+
+```text
+[VO 81200.4ms] scrollProbe hook=RCTEnhancedScrollView installed=true
+[VO 81870.2ms] scrollView attach id=groceries-flash-list idDepth=1 probe=on inWindow=true hidden=false vc=RNSScreen vcVisible=true offset=(0,-91.3) size=375x1240.5 bounds=(0,-91.3 375x667) inset=t0,l0,b0,r0 adjusted=t91.3,l0,b34,r0 adjust=automatic
+[VO 81871.3ms] scrollGeometry id=groceries-flash-list idDepth=1 changed=contentInset offset=(0,-91.3) size=375x1240.5 bounds=(0,-91.3 375x667) inset=t0,l0,b0,r0 adjusted=t91.3,l0,b34,r0 adjust=automatic
+[VO 82811.9ms] scrollStatusQuery id=groceries-flash-list idDepth=1 inWindow=true hidden=false vc=RNSScreen vcVisible=true focusInside=false offset=(0,-91.3) size=375x1240.5 bounds=(0,-91.3 375x667) inset=t0,l0,b0,r0 adjusted=t91.3,l0,b34,r0 adjust=automatic
+    3   UIKit   0x00000001a0c1d1e0 -[UIScrollViewAccessibility _accessibilityDelegateScrollStatus] + 120
+    4   UIKit   0x00000001a0c1d348 -[UIScrollViewAccessibility _accessibilityScrollStatus] + 84
+```
+
+These lines are illustrative, not a recorded result. Frame text comes from `Thread.callStackSymbols`; system frames can show as `<redacted>`, and the library name and address still say where the call came from.
+
+| Line | Meaning |
+| --- | --- |
+| `scrollProbe hook=… installed=<bool>` | Printed once when logging starts. `installed=false` means the hook class was not found, and no other probe line will appear. |
+| `scrollStatusQuery` | UIKit asked this scroll view what to say as its scroll status. This is the moment the `"Page X of Y"` text is chosen. The indented lines under it are the next 8 callers after the probe, so they show which UIKit path asked. |
+| `scrollView attach` / `detach` | The scroll view entered or left a window. `probe=off` means another object was already its `delegate`; UIKit asks that object instead, so this scroll view will log no `scrollStatusQuery`. |
+| `scrollGeometry changed=…` | `contentOffset`, `contentSize`, `bounds` or `contentInset` changed (observed with KVO). At most one line per scroll view per screen frame, so a scroll prints one line per frame, not one per change. |
+
+Fields on these lines:
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `nativeID`, `idDepth` | The `testID` and `nativeID` of the nearest view, starting at the scroll view and walking up, that has either; `idDepth` is how many superviews up it is (`1` is the `ScrollView` component itself). `id=-` with no `idDepth` means nothing up the chain has either. |
+| `inWindow`, `hidden`, `vc`, `vcVisible` | As on focus lines: whether the scroll view is still on screen, and whether the view controller that owns it is visible. A query with `inWindow=false` or `vcVisible=false` was asked of a list the user has left. |
+| `focusInside` | Whether the element VoiceOver has focused is inside this scroll view. |
+| `offset`, `size`, `bounds` | `contentOffset`, `contentSize` and `bounds`, in points. UIKit works out the page from these. |
+| `inset`, `adjusted` | `contentInset` and `adjustedContentInset` as top, left, bottom, right. `adjusted` includes the safe area and bars that `adjust` adds. |
+| `adjust` | `contentInsetAdjustmentBehavior`: `automatic`, `scrollableAxes`, `never` or `always`. |
+
+`scrollView` and `scrollGeometry` lines appear only while VoiceOver is running. `scrollStatusQuery` lines always appear, but UIKit only asks when an assistive technology needs the text.
+
+**Protocol (one run per matrix cell):**
+
+1. Start Metro (`npx expo start --dev-client`), open the app, and check the log shows `scrollProbe … installed=true`.
+2. Turn on VoiceOver and the **Caption Panel** (Settings → Accessibility → VoiceOver → Caption Panel), which shows on screen what VoiceOver says.
+3. Start a screen recording (Control Center), so the Caption Panel text and its timing are saved.
+4. Run the [Steps to Test](#steps-to-test) for the cell: leave Groceries for Settings, then come back without scrolling, and wait 2 seconds.
+5. Stop the recording. In the Metro log, find the `nav tabs focus route=(groceries)` line, then the first `scrollStatusQuery` about 1 second after it.
+6. Note for the cell: whether the Caption Panel showed `"Page X of Y"` and which page numbers; the queried scroll view's `id`, `inWindow`, `vcVisible` and `focusInside`; its `offset`, `size`, `bounds` and `adjusted`; any `scrollView attach` or `scrollGeometry` lines for that scroll view between the tab focus and the query; and the top caller frames.
+
+Reading the two together: a `"Page X of Y"` on the Caption Panel with a `scrollStatusQuery` just before it names the scroll view UIKit spoke for. Check that the page numbers match its `offset`, `size` and `bounds`. A `scrollGeometry` line (often `contentInset` or `bounds` after an attach) shortly before the query points at a geometry change that made UIKit re-announce. A query with `inWindow=false` or `vcVisible=false` means UIKit asked a list that is no longer on screen. A query with no `"Page X of Y"` on the Caption Panel means UIKit asked but VoiceOver did not speak, so the query alone is not the bug.
+
+**Copying the probe into another app:** take `VOLScrollViewWindowHook.{h,m}`, `ScrollStatusProbe.swift`, `GeometryChangeBatcher.swift`, `ScrollViewProbes.swift`, `ScrollViewSnapshot.swift`, `ViewHierarchyInspector.swift` and `RecordGeometry.swift`, provide `monotonicNowMs()`, call `ScrollViewProbes.shared.install()` once at startup under `#if DEBUG` (before the first scroll view mounts), and pass `setRecordSink` a closure that logs each record. After adding the files, run `pod install` so CocoaPods picks up the Objective-C sources.
 
 ### Interpreting Outcomes
 
