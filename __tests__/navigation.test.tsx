@@ -66,4 +66,28 @@ describe('Expo Router mounted stacks topology', () => {
     expect(screen.getByTestId('groceries-scroll-view')).toBe(groceriesScrollBefore);
     expect(screen.getByTestId('add-item-input').props.value).toBe('Figs');
   });
+
+  it('keeps both stacks three levels deep while jumping between tabs from the deepest screens', async () => {
+    await renderRouter('./app', { initialUrl: '/(tabs)/(groceries)' });
+
+    await fireEvent.press(screen.getByTestId('item-row-avocados'));
+    expect(screen.getByTestId('item-detail-scroll-view')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('detail-open-notes'));
+    await fireEvent.changeText(screen.getByTestId('notes-input'), 'Ripe by Friday');
+
+    await fireEvent.press(screen.getByTestId('notes-jump-to-settings'));
+    expect(screen.getByTestId('settings-scroll-view')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('link-repro-guide'));
+    await fireEvent.press(screen.getByTestId('link-environment'));
+    const environmentBefore = screen.getByTestId('environment-scroll-view');
+
+    await fireEvent.press(screen.getByTestId('environment-jump-to-groceries'));
+    expect(screen.getByTestId('notes-input').props.value).toBe('Ripe by Friday');
+    expect(
+      screen.getByTestId('environment-scroll-view', { includeHiddenElements: true })
+    ).toBe(environmentBefore);
+
+    await fireEvent.press(screen.getByLabelText('Settings tab'));
+    expect(screen.getByTestId('environment-scroll-view')).toBe(environmentBefore);
+  });
 });

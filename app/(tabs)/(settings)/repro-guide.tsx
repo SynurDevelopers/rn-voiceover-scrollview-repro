@@ -1,9 +1,8 @@
 import React from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Constants from 'expo-constants';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import pkg from '../../../package.json';
+import { SettingRow } from '../../../src/components/SettingRow';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../../../src/theme/tokens';
 
 const REPRO_STEPS = [
@@ -12,6 +11,12 @@ const REPRO_STEPS = [
   'Switch to the Settings tab (Stack B) so Stack A remains mounted in memory.',
   'Switch back to the Groceries tab without scrolling.',
   'Wait 1–2 seconds after VoiceOver focus lands on the screen and listen for "Page X of Y". Repeat across the 2x2 matrix below.',
+] as const;
+
+const DEEP_NAVIGATION_PATHS = [
+  'Groceries -> item -> Shopping Notes (3 levels), then pop back one level at a time; each back button names the level below.',
+  'Settings -> Repro Guide -> Pinned Environment (3 levels), then pop back one level at a time.',
+  'From Shopping Notes tap Jump to Settings tab, and from Pinned Environment tap Jump to Groceries tab: the other stack stays deep underneath.',
 ] as const;
 
 const MATRIX_ROWS = [
@@ -38,24 +43,7 @@ const INTERPRETATION_NOTES = [
   'FlashList only reproduces -> isolates a FlashList v2 trigger (for example, default maintainVisibleContentPosition or <ScrollAnchor>).',
   'Full only reproduces -> ties the trigger to scrollable multi-page content rather than single-page containers.',
   'Neither reproduces -> points to something outside this minimal two-stack topology.',
-] as const;
-
-const STACK_SPEC = [
-  { label: 'Issue', value: 'react/react-native#60838' },
-  { label: 'Platform', value: `${Platform.OS} ${String(Platform.Version)}` },
-  { label: 'React Native', value: `${pkg.dependencies['react-native']} (Fabric)` },
-  {
-    label: 'Expo SDK',
-    value: Constants.expoConfig?.sdkVersion ?? pkg.dependencies.expo,
-  },
-  { label: 'expo-router', value: pkg.dependencies['expo-router'] },
-  { label: '@shopify/flash-list', value: pkg.dependencies['@shopify/flash-list'] },
-  { label: 'react-native-screens', value: pkg.dependencies['react-native-screens'] },
-  {
-    label: 'keyboard-controller',
-    value: pkg.dependencies['react-native-keyboard-controller'],
-  },
-  { label: 'Navigator', value: 'JS Tabs (lazy: false) + 2 Stacks' },
+  'Dev builds log each VoiceOver focus, announcement and navigation event as a [VO …ms] line in Metro and Console.app; inWindow=false on a focus line means VoiceOver focused a view that has left the screen.',
 ] as const;
 
 export default function ReproGuideScreen() {
@@ -79,6 +67,17 @@ export default function ReproGuideScreen() {
             </View>
             <Text style={styles.stepText}>{step}</Text>
           </View>
+        ))}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.sectionTitle} accessibilityRole="header">
+          Deep Navigation Paths
+        </Text>
+        {DEEP_NAVIGATION_PATHS.map((path) => (
+          <Text key={path} style={styles.noteText}>
+            • {path}
+          </Text>
         ))}
       </View>
 
@@ -117,19 +116,16 @@ export default function ReproGuideScreen() {
         </Text>
       </View>
 
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          Pinned Environment
-        </Text>
-        {STACK_SPEC.map((entry, index) => (
-          <View
-            key={entry.label}
-            style={[styles.specRow, index < STACK_SPEC.length - 1 && styles.specBorder]}
-          >
-            <Text style={styles.specLabel}>{entry.label}</Text>
-            <Text style={styles.specValue}>{entry.value}</Text>
-          </View>
-        ))}
+      <View style={styles.linkCard}>
+        <SettingRow
+          kind="link"
+          icon="hardware-chip-outline"
+          title="Pinned Environment"
+          subtitle="Versions this build pins (third stack level)"
+          onPress={() => router.push('/(tabs)/(settings)/environment')}
+          isLast
+          testID="link-environment"
+        />
       </View>
 
       <Pressable
@@ -163,6 +159,13 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: spacing.lg,
     gap: spacing.md,
+  },
+  linkCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.card,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    overflow: 'hidden',
   },
   sectionTitle: {
     fontSize: 12,
@@ -221,26 +224,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.inkSecondary,
   },
-  specRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: spacing.xs,
-    gap: spacing.md,
-  },
   specBorder: {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
     paddingBottom: spacing.sm,
-  },
-  specLabel: {
-    fontSize: 14,
-    color: colors.inkSecondary,
-  },
-  specValue: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.inkPrimary,
   },
   backButton: {
     minHeight: MIN_TOUCH_TARGET,

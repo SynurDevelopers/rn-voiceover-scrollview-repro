@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { GroceriesListHeader } from '../../../src/components/GroceriesListHeader';
 import { GroceryRow } from '../../../src/components/GroceryRow';
+import { createListEngineLifecycleRef } from '../../../src/debug/voiceOverLog';
 import { GroceryListRow } from '../../../src/state/groceryReducer';
 import { useGroceries } from '../../../src/state/GroceryContext';
 import { colors, radii, spacing } from '../../../src/theme/tokens';
@@ -31,6 +32,9 @@ function GroceriesEmptyState() {
     </View>
   );
 }
+
+const LOG_FLASHLIST_LIFECYCLE = createListEngineLifecycleRef('flashlist');
+const LOG_SCROLLVIEW_LIFECYCLE = createListEngineLifecycleRef('scrollview');
 
 const extractRowKey = (row: GroceryListRow) => row.key;
 const getRowType = (row: GroceryListRow) => row.type;
@@ -115,6 +119,7 @@ export default function GroceriesScreen() {
   return listEngine === 'flashlist' ? (
     <FlashList<GroceryListRow>
       testID="groceries-flash-list"
+      ref={LOG_FLASHLIST_LIFECYCLE}
       {...SHARED_SCROLL_PROPS}
       data={flattenedRows}
       keyExtractor={extractRowKey}
@@ -124,7 +129,11 @@ export default function GroceriesScreen() {
       ListEmptyComponent={emptyElement}
     />
   ) : (
-    <ScrollView testID="groceries-scroll-view" {...SHARED_SCROLL_PROPS}>
+    <ScrollView
+      testID="groceries-scroll-view"
+      ref={LOG_SCROLLVIEW_LIFECYCLE}
+      {...SHARED_SCROLL_PROPS}
+    >
       {headerElement}
 
       {sections.length === 0 ? (

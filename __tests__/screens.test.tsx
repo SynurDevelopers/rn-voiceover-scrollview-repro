@@ -6,8 +6,10 @@ import { GroceryProvider, useGroceries } from '../src/state/GroceryContext';
 import { GroceryListRow } from '../src/state/groceryReducer';
 import GroceriesScreen from '../app/(tabs)/(groceries)/index';
 import GroceryItemDetailScreen from '../app/(tabs)/(groceries)/item/[id]';
+import GroceryItemNotesScreen from '../app/(tabs)/(groceries)/item/[id]/notes';
 import SettingsScreen from '../app/(tabs)/(settings)/index';
 import ReproGuideScreen from '../app/(tabs)/(settings)/repro-guide';
+import PinnedEnvironmentScreen from '../app/(tabs)/(settings)/environment';
 
 type FiberNode = {
   type?: unknown;
@@ -31,6 +33,8 @@ function getFlashListProps(scrollNode: {
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockNavigate = jest.fn();
+const mockScreenOptions = jest.fn();
 let mockParams: Record<string, string> = { id: 'avocados' };
 
 jest.mock('expo-router', () => ({
@@ -39,6 +43,13 @@ jest.mock('expo-router', () => ({
     back: mockBack,
   }),
   useLocalSearchParams: () => mockParams,
+  useNavigation: () => ({ navigate: mockNavigate }),
+  Stack: {
+    Screen: ({ options }: { options: unknown }) => {
+      mockScreenOptions(options);
+      return null;
+    },
+  },
 }));
 
 jest.mock('@expo/vector-icons', () => ({
@@ -66,6 +77,8 @@ describe('PantryList screens', () => {
   beforeEach(() => {
     mockPush.mockClear();
     mockBack.mockClear();
+    mockNavigate.mockClear();
+    mockScreenOptions.mockClear();
     mockParams = { id: 'avocados' };
   });
 
@@ -249,6 +262,47 @@ describe('PantryList screens', () => {
     expect(mockBack).toHaveBeenCalledTimes(1);
   });
 
+  it('titles GroceryItemDetailScreen with the item name and pushes the Shopping Notes level', async () => {
+    const { getByTestId } = await renderWithProvider(<GroceryItemDetailScreen />);
+
+    expect(mockScreenOptions).toHaveBeenCalledWith({ title: 'Hass Avocados' });
+    expect(getByTestId('detail-open-notes').props.accessibilityValue).toEqual({
+      text: expect.stringContaining('Pick two ripe'),
+    });
+
+    await fireEvent.press(getByTestId('detail-open-notes'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/(groceries)/item/avocados/notes');
+  });
+
+  it('saves Shopping Notes edits through the grocery reducer and jumps to the Settings tab', async () => {
+    const { getByTestId, getAllByRole } = await renderWithProvider(
+      <>
+        <GroceryItemNotesScreen />
+        <GroceryItemDetailScreen />
+      </>
+    );
+
+    expect(getByTestId('item-notes-scroll-view')).toBeTruthy();
+    expect(getAllByRole('header', { name: 'Hass Avocados' })).toHaveLength(2);
+
+    await fireEvent.changeText(getByTestId('notes-input'), 'Ripe by Friday');
+    expect(getByTestId('notes-input').props.value).toBe('Ripe by Friday');
+    expect(getByTestId('detail-open-notes').props.accessibilityValue).toEqual({
+      text: 'Ripe by Friday',
+    });
+
+    await fireEvent.press(getByTestId('notes-jump-to-settings'));
+    expect(mockNavigate).toHaveBeenCalledWith('(settings)');
+  });
+
+  it('renders a not-found message on Shopping Notes for an unknown item', async () => {
+    mockParams = { id: 'missing-item' };
+    const { getByText, queryByTestId } = await renderWithProvider(<GroceryItemNotesScreen />);
+
+    expect(getByText('Item not found')).toBeTruthy();
+    expect(queryByTestId('notes-input')).toBeNull();
+  });
+
   it('renders SettingsScreen with engine-neutral Short List subtitle and pushes Repro Guide', async () => {
     const { getByTestId, getByText } = await renderWithProvider(<SettingsScreen />);
 
@@ -267,13 +321,13 @@ describe('PantryList screens', () => {
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/(settings)/repro-guide');
   });
 
-  it('renders ReproGuideScreen with FlashList 2.0.2, 2x2 matrix, interpretation, and unverified status', async () => {
+  it('renders ReproGuideScreen with deep paths, 2x2 matrix, interpretation, and unverified status', async () => {
     const { getByTestId, getByText, getAllByText } = await renderWithProvider(<ReproGuideScreen />);
 
     expect(getByTestId('repro-guide-scroll-view')).toBeTruthy();
-    expect(getByText('react/react-native#60838')).toBeTruthy();
-    expect(getByText('@shopify/flash-list')).toBeTruthy();
-    expect(getByText('2.0.2')).toBeTruthy();
+    expect(getByText('Deep Navigation Paths')).toBeTruthy();
+    expect(getByText(/Groceries -> item -> Shopping Notes/)).toBeTruthy();
+    expect(getByText(/inWindow=false/)).toBeTruthy();
     expect(getByText('2x2 Isolation Matrix')).toBeTruthy();
     expect(getByText(/FlashList \+ Full/i)).toBeTruthy();
     expect(getByText(/FlashList \+ Short/i)).toBeTruthy();
@@ -282,7 +336,22 @@ describe('PantryList screens', () => {
     expect(getAllByText(/maintainVisibleContentPosition/i).length).toBeGreaterThanOrEqual(1);
     expect(getByText(/unverified/i)).toBeTruthy();
 
+    await fireEvent.press(getByTestId('link-environment'));
+    expect(mockPush).toHaveBeenCalledWith('/(tabs)/(settings)/environment');
+
     await fireEvent.press(getByTestId('repro-guide-back'));
     expect(mockBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders PinnedEnvironmentScreen with the pinned versions and jumps to the Groceries tab', async () => {
+    const { getByTestId, getByText } = await renderWithProvider(<PinnedEnvironmentScreen />);
+
+    expect(getByTestId('environment-scroll-view')).toBeTruthy();
+    expect(getByText('react/react-native#60838')).toBeTruthy();
+    expect(getByText('@shopify/flash-list')).toBeTruthy();
+    expect(getByText('2.0.2')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('environment-jump-to-groceries'));
+    expect(mockNavigate).toHaveBeenCalledWith('(groceries)');
   });
 });

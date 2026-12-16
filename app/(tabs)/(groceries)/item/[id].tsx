@@ -1,13 +1,6 @@
 import React from 'react';
-import {
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useGroceries } from '../../../../src/state/GroceryContext';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../../../../src/theme/tokens';
@@ -15,7 +8,7 @@ import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../../../../src/theme/
 export default function GroceryItemDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { state, toggleItem, updateItemNotes } = useGroceries();
+  const { state, toggleItem } = useGroceries();
 
   const item = state.items.find((entry) => entry.id === id);
 
@@ -43,6 +36,7 @@ export default function GroceryItemDetailScreen() {
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
     >
+      <Stack.Screen options={{ title: item.name }} />
       <View style={styles.heroCard}>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{item.category}</Text>
@@ -84,19 +78,23 @@ export default function GroceryItemDetailScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.notesCard}>
-        <Text style={styles.sectionLabel}>Shopping Notes</Text>
-        <TextInput
-          value={item.notes}
-          onChangeText={(text) => updateItemNotes(item.id, text)}
-          multiline
-          placeholder="Add notes for this item..."
-          placeholderTextColor={colors.inkMuted}
-          style={styles.notesInput}
-          accessibilityLabel="Shopping notes"
-          testID="detail-notes-input"
-        />
-      </View>
+      <Pressable
+        onPress={() => router.push(`/(tabs)/(groceries)/item/${item.id}/notes`)}
+        style={({ pressed }) => [styles.notesCard, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel="Shopping notes"
+        accessibilityValue={{ text: item.notes }}
+        accessibilityHint="Opens the notes editor"
+        testID="detail-open-notes"
+      >
+        <View style={styles.notesPreview}>
+          <Text style={styles.sectionLabel}>Shopping Notes</Text>
+          <Text style={styles.notesText} numberOfLines={2}>
+            {item.notes}
+          </Text>
+        </View>
+        <Ionicons name="chevron-forward" size={18} color={colors.inkMuted} />
+      </Pressable>
 
       <Pressable
         onPress={() => router.back()}
@@ -196,7 +194,13 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
     padding: spacing.lg,
-    gap: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  notesPreview: {
+    flex: 1,
+    gap: spacing.xs,
   },
   sectionLabel: {
     fontSize: 12,
@@ -205,12 +209,10 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     color: colors.inkSecondary,
   },
-  notesInput: {
-    minHeight: 88,
+  notesText: {
     fontSize: 15,
     lineHeight: 22,
     color: colors.inkPrimary,
-    textAlignVertical: 'top',
   },
   primaryButton: {
     minHeight: MIN_TOUCH_TARGET,
