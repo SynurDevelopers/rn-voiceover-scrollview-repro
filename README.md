@@ -11,7 +11,7 @@ See [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) for full issue context and [DESIG
 - **Expo SDK:** `~57.0.31` (Expo Router `~57.0.32`, `expo-dev-client`)
 - **React Native:** `0.86.3` (New Architecture / Fabric)
 - **List Engine Toggle:** `@shopify/flash-list` `2.0.2` (default on Groceries) and plain React Native `ScrollView`, mounting strictly one vertical scroll container at a time
-- **Navigation:** Expo Router JS `<Tabs>` (`lazy: false`) hosting two independent nested `<Stack>` navigators kept mounted in memory:
+- The root native stack hosts the tabs, Shopping History and Receipt. Both full-screen routes sit above the tab navigator. The Expo Router JS tabs (`lazy: false`) keep two independent stacks mounted in memory.
   - **Groceries Stack (`(groceries)`):** Grocery List (`FlashList` default / `ScrollView` toggle) -> Item Details (`ScrollView`, `item/[id]`, titled with the item name) -> Shopping Notes (`ScrollView`, `item/[id]/notes`)
   - **Settings Stack (`(settings)`):** Settings (`ScrollView`) -> VoiceOver Repro Guide (`ScrollView`, `repro-guide`) -> Pinned Environment (`ScrollView`, `environment`)
 - **`react-native-screens`:** `~4.26.0`
@@ -65,6 +65,15 @@ Each stack is three levels deep, and every level has its own header title, so ea
 - **Groceries:** list -> item (for example **Hass Avocados**) -> **Shopping Notes**, then pop back one level at a time.
 - **Settings:** Settings -> **VoiceOver Repro Guide** -> **Pinned Environment**, then pop back one level at a time.
 - **Changing stacks from a deep screen:** on Shopping Notes tap **Jump to Settings tab**; on Pinned Environment tap **Jump to Groceries tab**. The buttons switch tabs by route name, so the stack you leave stays three levels deep underneath.
+
+### Leave the tabs and return
+
+1. With VoiceOver enabled, scroll down in **Settings** and open **Shopping History** under **Purchases**. The tab bar disappears.
+2. Scroll to the bottom and open **Market Square, 1 December**. The receipt has 14 lines. For a short receipt, try **Corner Bakery, 3 December**.
+3. Use the native Back button to return to History. Leave the phone untouched for 10 seconds. Repeat Back and the pause to return to Settings. The tab bar should reappear only on Settings.
+4. Compare the recording with `nav root-stack` transitions, focus events and any `scrollStatusQuery` or `scrollGeometry` events for `receipt-scroll-view`, `shopping-history-scroll-view` and `settings-scroll-view`. Record the two returns separately.
+
+These routes use plain React Native scroll views with fixed sample purchases. The Groceries engine and length settings only affect the live grocery list.
 
 ## Keyboard Focus Wrappers
 

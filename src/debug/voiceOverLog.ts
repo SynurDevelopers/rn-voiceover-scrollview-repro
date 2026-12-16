@@ -18,7 +18,7 @@ import {
   joinFields,
 } from './timelineFields';
 
-export type NavigatorTimelineName = 'tabs' | 'groceries-stack' | 'settings-stack';
+export type NavigatorTimelineName = 'root-stack' | 'tabs' | 'groceries-stack' | 'settings-stack';
 
 export type VoiceOverTimelineRecord =
   | VoiceOverNativeRecord

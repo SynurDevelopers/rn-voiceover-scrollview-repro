@@ -19,6 +19,7 @@ interface SwitchSettingRowProps {
 
 interface LinkSettingRowProps {
   kind: 'link';
+  accessibilityLabel?: string;
   icon: IconName;
   title: string;
   subtitle?: string;
@@ -76,7 +77,7 @@ export function SettingRow(props: SettingRowProps) {
       ]}
       accessibilityRole="button"
       accessibilityLabel={
-        props.valueLabel ? `${props.title}, ${props.valueLabel}` : props.title
+        props.accessibilityLabel ?? (props.valueLabel ? `${props.title}, ${props.valueLabel}` : props.title)
       }
       accessibilityHint={props.subtitle}
       testID={props.testID}

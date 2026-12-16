@@ -15,6 +15,7 @@ const REPRO_STEPS = [
 ] as const;
 
 const DEEP_NAVIGATION_PATHS = [
+  'Settings → Shopping History → Receipt leaves the tabs. Open the 1 December receipt at the bottom. Go back twice, pausing for 10 seconds after each Back without touching the screen.',
   'Groceries -> item -> Shopping Notes (3 levels), then pop back one level at a time; each back button names the level below.',
   'Settings -> Repro Guide -> Pinned Environment (3 levels), then pop back one level at a time.',
   'From Shopping Notes tap Jump to Settings tab, and from Pinned Environment tap Jump to Groceries tab: the other stack stays deep underneath.',

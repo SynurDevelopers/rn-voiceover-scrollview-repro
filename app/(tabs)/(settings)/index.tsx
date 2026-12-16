@@ -84,6 +84,23 @@ export default function SettingsScreen() {
 
         <View style={styles.section}>
           <Text style={styles.sectionTitle} accessibilityRole="header">
+            Purchases
+          </Text>
+          <View style={styles.card}>
+            <SettingRow
+              kind="link"
+              icon="receipt-outline"
+              title="Shopping History"
+              subtitle="Browse sample receipts in full screen"
+              onPress={() => router.push('/shopping-history')}
+              isLast
+              testID="link-shopping-history"
+            />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle} accessibilityRole="header">
             Diagnostics & Data
           </Text>
           <View style={styles.card}>
@@ -111,7 +128,7 @@ export default function SettingsScreen() {
 
         <Text style={styles.footer}>
           Expo SDK 57 · React Native 0.86.3 · Fabric{'\n'}
-          Two mounted stacks via JS Tabs
+          Two tab stacks and a full-screen history
         </Text>
       </ScrollView>
     </FocusGroup>
