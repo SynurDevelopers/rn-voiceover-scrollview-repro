@@ -9,10 +9,11 @@ const TAB_TIMELINE_LISTENERS = createTabTimelineListeners();
 export default function TabsLayout() {
   return (
     <Tabs
+      detachInactiveScreens={false}
       screenListeners={TAB_TIMELINE_LISTENERS}
       screenOptions={{
         headerShown: false,
-        // Keep both navigation stacks mounted in memory to match the #60838 repro conditions.
+        // Keep both navigation stacks mounted and attached in-window to match #60838 repro conditions.
         lazy: false,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.inkMuted,

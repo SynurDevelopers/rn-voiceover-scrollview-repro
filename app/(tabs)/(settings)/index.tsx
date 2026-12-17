@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { FocusGroup } from '../../../src/components/focusable';
 import { SettingRow } from '../../../src/components/SettingRow';
 import { useGroceries } from '../../../src/state/GroceryContext';
@@ -8,6 +9,7 @@ import { colors, radii, spacing } from '../../../src/theme/tokens';
 
 export default function SettingsScreen() {
   const router = useRouter();
+  const insets = useContext(SafeAreaInsetsContext);
   const {
     state,
     counts,
@@ -15,8 +17,11 @@ export default function SettingsScreen() {
     setGroupByAisle,
     setShortListMode,
     setKeyboardFocusWrappers,
+    setNonFocusableHeader,
     resetDemoData,
   } = useGroceries();
+  const { nonFocusableHeader } = state.settings;
+  const topInset = nonFocusableHeader ? (insets?.top ?? 0) : 0;
 
   const handleReset = () => {
     Alert.alert(
@@ -31,6 +36,17 @@ export default function SettingsScreen() {
 
   return (
     <FocusGroup style={styles.screen} testID="settings-focus-group">
+      {nonFocusableHeader ? (
+        <View
+          style={[styles.nonFocusableHeader, { paddingTop: topInset + spacing.sm }]}
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID="settings-nonfocusable-header"
+        >
+          <Text style={styles.nonFocusableTitle}>Settings</Text>
+        </View>
+      ) : null}
       <ScrollView
         testID="settings-scroll-view"
         style={styles.scroll}
@@ -76,8 +92,17 @@ export default function SettingsScreen() {
               subtitle="Wrap controls in react-native-external-keyboard focus views"
               value={state.settings.keyboardFocusWrappers}
               onValueChange={setKeyboardFocusWrappers}
-              isLast
               testID="switch-keyboard-focus-wrappers"
+            />
+            <SettingRow
+              kind="switch"
+              icon="eye-off-outline"
+              title="Non-Focusable Header (List First)"
+              subtitle="Hide nav header so VoiceOver lands directly inside the list"
+              value={state.settings.nonFocusableHeader}
+              onValueChange={setNonFocusableHeader}
+              isLast
+              testID="switch-non-focusable-header"
             />
           </View>
         </View>
@@ -138,6 +163,17 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: colors.canvas,
+  },
+  nonFocusableHeader: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+    backgroundColor: colors.canvas,
+  },
+  nonFocusableTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.inkPrimary,
   },
   scroll: {
     flex: 1,

@@ -158,9 +158,8 @@ describe('PantryList screens', () => {
   });
 
   it('virtualizes flattened rows in FlashList and supports Full/Short, category filters, adding, and detail push', async () => {
-    const { getByTestId, getByRole, queryByText, getByText } = await renderWithProvider(
-      <GroceriesScreen />
-    );
+    const { getByTestId, queryByTestId, queryByRole, queryByText, getByText, getAllByText } =
+      await renderWithProvider(<GroceriesScreen />);
 
     const flashProps = getFlashListProps(getByTestId('groceries-flash-list'));
     const fullData = flashProps.data as GroceryListRow[];
@@ -171,7 +170,13 @@ describe('PantryList screens', () => {
     expect(flashProps.keyExtractor?.(fullData[0], 0)).toBe('section:Produce');
     expect(flashProps.keyExtractor?.(fullData[1], 1)).toBe('item:avocados');
 
-    expect(getByRole('header', { name: 'Produce' })).toBeTruthy();
+    expect(queryByTestId('groceries-nonfocusable-header')).toBeNull();
+    expect(
+      getByTestId('groceries-nonfocusable-header', { includeHiddenElements: true }).props
+        .accessibilityElementsHidden
+    ).toBe(true);
+    expect(queryByRole('header', { name: 'Produce' })).toBeNull();
+    expect(getAllByText('Produce', { includeHiddenElements: true }).length).toBeGreaterThan(0);
     expect(getByText('Hass Avocados')).toBeTruthy();
     expect(getByText('Baby Spinach')).toBeTruthy();
 
@@ -199,13 +204,13 @@ describe('PantryList screens', () => {
   });
 
   it('supports Full/Short, category filters, adding, and detail push in ScrollView mode', async () => {
-    const { getByTestId, getByRole, queryByText, getByText } = await renderWithProvider(
-      <GroceriesScreen />
-    );
+    const { getByTestId, queryByRole, queryByText, getByText, getAllByText } =
+      await renderWithProvider(<GroceriesScreen />);
 
     await fireEvent.press(getByTestId('engine-scrollview'));
     expect(getByTestId('groceries-scroll-view')).toBeTruthy();
-    expect(getByRole('header', { name: 'Produce' })).toBeTruthy();
+    expect(queryByRole('header', { name: 'Produce' })).toBeNull();
+    expect(getAllByText('Produce', { includeHiddenElements: true }).length).toBeGreaterThan(0);
     expect(getByText('Hass Avocados')).toBeTruthy();
     expect(getByText('Baby Spinach')).toBeTruthy();
 
@@ -374,6 +379,44 @@ describe('PantryList screens', () => {
       engineOptionPropsWithWrappers
     );
     expect(StyleSheet.flatten(getByTestId('item-row-avocados').props.style).minHeight).toBe(44);
+  });
+
+  it('keeps headers non-focusable by default so the vertical FlashList comes first, and toggles back from Settings', async () => {
+    const { getByRole, getByTestId, queryByRole, queryByTestId } = await renderWithProvider(
+      <>
+        <SettingsScreen />
+        <GroceriesScreen />
+      </>
+    );
+
+    const headerSwitch = getByTestId('switch-non-focusable-header');
+    expect(headerSwitch.props.value).toBe(true);
+    expect(queryByTestId('groceries-nonfocusable-header')).toBeNull();
+    expect(queryByTestId('settings-nonfocusable-header')).toBeNull();
+    expect(
+      getByTestId('groceries-nonfocusable-header', { includeHiddenElements: true }).props
+        .accessibilityElementsHidden
+    ).toBe(true);
+    expect(
+      getByTestId('settings-nonfocusable-header', { includeHiddenElements: true }).props
+        .accessibilityElementsHidden
+    ).toBe(true);
+    expect(queryByRole('header', { name: 'Produce' })).toBeNull();
+
+    await fireEvent.press(getByTestId('groceries-open-shopping-history'));
+    expect(mockPush).toHaveBeenCalledWith('/shopping-history');
+
+    await fireEvent(headerSwitch, 'valueChange', false);
+    await flushAnimationFrame();
+
+    expect(getByTestId('switch-non-focusable-header').props.value).toBe(false);
+    expect(
+      queryByTestId('groceries-nonfocusable-header', { includeHiddenElements: true })
+    ).toBeNull();
+    expect(
+      queryByTestId('settings-nonfocusable-header', { includeHiddenElements: true })
+    ).toBeNull();
+    expect(getByRole('header', { name: 'Produce' })).toBeTruthy();
   });
 
   it('renders ReproGuideScreen with deep paths, the 2x2x2 matrix, interpretation, and unverified status', async () => {

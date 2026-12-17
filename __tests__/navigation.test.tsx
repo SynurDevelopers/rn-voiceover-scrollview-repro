@@ -18,7 +18,7 @@ describe('Expo Router mounted stacks topology', () => {
     const settings = screen.getByTestId('settings-scroll-view');
 
     await fireEvent.press(screen.getByLabelText('Shopping History'));
-    const history = screen.getByTestId('shopping-history-scroll-view');
+    const history = screen.getByTestId('shopping-history-flash-list');
     expect(screen.queryByLabelText('Groceries tab')).toBeNull();
     expect(screen.queryByLabelText('Settings tab')).toBeNull();
     expect(screen.getByTestId('settings-scroll-view', { includeHiddenElements: true })).toBe(settings);
@@ -30,12 +30,30 @@ describe('Expo Router mounted stacks topology', () => {
     expect(screen.queryByLabelText('Settings tab')).toBeNull();
 
     await act(() => router.back());
-    expect(screen.getByTestId('shopping-history-scroll-view')).toBe(history);
+    expect(screen.getByTestId('shopping-history-flash-list')).toBe(history);
     expect(screen.queryByLabelText('Settings tab')).toBeNull();
     await act(() => router.back());
     expect(screen.getByTestId('settings-scroll-view')).toBe(settings);
     await fireEvent.press(screen.getByLabelText('Groceries tab'));
     expect(screen.getByTestId('groceries-flash-list')).toBeTruthy();
+  });
+
+  it('pushes Shopping History (FlashList) directly from Groceries and pops back to the same mounted Groceries FlashList', async () => {
+    await renderRouter('./app', { initialUrl: '/(tabs)/(groceries)' });
+    const groceriesBefore = screen.getByTestId('groceries-flash-list');
+
+    await fireEvent.press(screen.getByTestId('groceries-open-shopping-history'));
+    const history = screen.getByTestId('shopping-history-flash-list');
+    expect(screen.queryByLabelText('Groceries tab')).toBeNull();
+
+    await fireEvent.press(screen.getByLabelText(/^Market Square, 1 December,/));
+    expect(screen.getByTestId('receipt-scroll-view')).toBeTruthy();
+
+    await act(() => router.back());
+    expect(screen.getByTestId('shopping-history-flash-list')).toBe(history);
+
+    await act(() => router.back());
+    expect(screen.getByTestId('groceries-flash-list')).toBe(groceriesBefore);
   });
 
   it('mounts both Groceries (FlashList default) and Settings stacks and preserves state across tab switches', async () => {

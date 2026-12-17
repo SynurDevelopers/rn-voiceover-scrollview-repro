@@ -1,20 +1,37 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useContext, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { FocusGroup } from '../../../src/components/focusable';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { FocusGroup, FocusablePressable } from '../../../src/components/focusable';
 import { GroceriesListHeader } from '../../../src/components/GroceriesListHeader';
 import { GroceryRow } from '../../../src/components/GroceryRow';
 import { createListEngineLifecycleRef } from '../../../src/debug/voiceOverLog';
 import { GroceryListRow } from '../../../src/state/groceryReducer';
 import { useGroceries } from '../../../src/state/GroceryContext';
-import { colors, radii, spacing } from '../../../src/theme/tokens';
+import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../../../src/theme/tokens';
 
-function GroceriesSectionHeader({ title, count }: { title: string; count: number }) {
+function GroceriesSectionHeader({
+  title,
+  count,
+  hiddenFromVoiceOver,
+}: {
+  title: string;
+  count: number;
+  hiddenFromVoiceOver: boolean;
+}) {
   return (
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionTitle} accessibilityRole="header">
+    <View
+      style={styles.sectionHeader}
+      accessible={false}
+      accessibilityElementsHidden={hiddenFromVoiceOver}
+      importantForAccessibility={hiddenFromVoiceOver ? 'no-hide-descendants' : 'auto'}
+    >
+      <Text
+        style={styles.sectionTitle}
+        accessibilityRole={hiddenFromVoiceOver ? undefined : 'header'}
+      >
         {title}
       </Text>
       <Text style={styles.sectionCount}>{count}</Text>
@@ -42,6 +59,7 @@ const getRowType = (row: GroceryListRow) => row.type;
 
 export default function GroceriesScreen() {
   const router = useRouter();
+  const insets = useContext(SafeAreaInsetsContext);
   const {
     state,
     sections,
@@ -71,10 +89,22 @@ export default function GroceriesScreen() {
     [router]
   );
 
+  const handleOpenHistory = useCallback(() => {
+    router.push('/shopping-history');
+  }, [router]);
+
+  const { shortListMode, listEngine, keyboardFocusWrappers, nonFocusableHeader } = state.settings;
+
   const renderFlashListRow = useCallback(
     ({ item }: ListRenderItemInfo<GroceryListRow>) => {
       if (item.type === 'section-header') {
-        return <GroceriesSectionHeader title={item.title} count={item.count} />;
+        return (
+          <GroceriesSectionHeader
+            title={item.title}
+            count={item.count}
+            hiddenFromVoiceOver={nonFocusableHeader}
+          />
+        );
       }
 
       return (
@@ -94,32 +124,60 @@ export default function GroceriesScreen() {
         </View>
       );
     },
-    [handleOpenDetail, toggleItem]
+    [handleOpenDetail, nonFocusableHeader, toggleItem]
   );
 
-  const { shortListMode, listEngine, keyboardFocusWrappers } = state.settings;
+  const controlsElement = (
+    <View style={nonFocusableHeader ? styles.footerControls : undefined}>
+      <GroceriesListHeader
+        listEngine={listEngine}
+        onSelectEngine={setListEngine}
+        shortListMode={shortListMode}
+        onSelectShortListMode={setShortListMode}
+        totalItemsCount={state.items.length}
+        counts={counts}
+        selectedCategory={state.selectedCategory}
+        onSelectCategory={setCategory}
+        draftName={draftName}
+        onChangeDraftName={setDraftName}
+        onAddItem={handleAdd}
+        keyboardFocusWrappers={keyboardFocusWrappers}
+      />
 
-  const headerElement = (
-    <GroceriesListHeader
-      listEngine={listEngine}
-      onSelectEngine={setListEngine}
-      shortListMode={shortListMode}
-      onSelectShortListMode={setShortListMode}
-      totalItemsCount={state.items.length}
-      counts={counts}
-      selectedCategory={state.selectedCategory}
-      onSelectCategory={setCategory}
-      draftName={draftName}
-      onChangeDraftName={setDraftName}
-      onAddItem={handleAdd}
-      keyboardFocusWrappers={keyboardFocusWrappers}
-    />
+      <FocusablePressable
+        onPress={handleOpenHistory}
+        style={({ pressed }) => [styles.historyJump, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel="Open Shopping History full-screen stack"
+        testID="groceries-open-shopping-history"
+      >
+        <Ionicons name="receipt-outline" size={18} color={colors.accentInk} />
+        <Text style={styles.historyJumpText}>Open Shopping History (Full-Screen Stack)</Text>
+        <Ionicons name="chevron-forward" size={16} color={colors.inkMuted} />
+      </FocusablePressable>
+    </View>
   );
 
   const emptyElement = <GroceriesEmptyState />;
+  const topInset = nonFocusableHeader ? (insets?.top ?? 0) : 0;
 
   return (
     <FocusGroup style={styles.screen} testID="groceries-focus-group">
+      {nonFocusableHeader ? (
+        <View
+          style={[styles.nonFocusableHeader, { paddingTop: topInset + spacing.sm }]}
+          accessible={false}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID="groceries-nonfocusable-header"
+        >
+          <Text style={styles.nonFocusableTitle}>Groceries</Text>
+          <Text style={styles.nonFocusableMeta}>
+            {counts.remaining} left · {listEngine === 'flashlist' ? 'FlashList' : 'ScrollView'}
+          </Text>
+        </View>
+      ) : null}
+
       {listEngine === 'flashlist' ? (
         <FlashList<GroceryListRow>
           testID="groceries-flash-list"
@@ -129,7 +187,8 @@ export default function GroceriesScreen() {
           keyExtractor={extractRowKey}
           getItemType={getRowType}
           renderItem={renderFlashListRow}
-          ListHeaderComponent={headerElement}
+          ListHeaderComponent={nonFocusableHeader ? undefined : controlsElement}
+          ListFooterComponent={nonFocusableHeader ? controlsElement : undefined}
           ListEmptyComponent={emptyElement}
         />
       ) : (
@@ -138,7 +197,7 @@ export default function GroceriesScreen() {
           ref={LOG_SCROLLVIEW_LIFECYCLE}
           {...SHARED_SCROLL_PROPS}
         >
-          {headerElement}
+          {nonFocusableHeader ? null : controlsElement}
 
           {sections.length === 0 ? (
             emptyElement
@@ -146,7 +205,11 @@ export default function GroceriesScreen() {
             sections.map((section) => (
               <View key={section.title} style={styles.section}>
                 {!shortListMode ? (
-                  <GroceriesSectionHeader title={section.title} count={section.items.length} />
+                  <GroceriesSectionHeader
+                    title={section.title}
+                    count={section.items.length}
+                    hiddenFromVoiceOver={nonFocusableHeader}
+                  />
                 ) : null}
 
                 <View style={styles.card}>
@@ -163,6 +226,8 @@ export default function GroceriesScreen() {
               </View>
             ))
           )}
+
+          {nonFocusableHeader ? controlsElement : null}
         </ScrollView>
       )}
     </FocusGroup>
@@ -172,6 +237,26 @@ export default function GroceriesScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: colors.canvas,
+  },
+  nonFocusableHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.sm,
+    backgroundColor: colors.canvas,
+  },
+  nonFocusableTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: colors.inkPrimary,
+  },
+  nonFocusableMeta: {
+    fontSize: 13,
+    fontWeight: '500',
+    color: colors.inkSecondary,
+    fontVariant: ['tabular-nums'],
   },
   scroll: {
     flex: 1,
@@ -181,6 +266,31 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
     paddingBottom: spacing.xxl,
+  },
+  footerControls: {
+    marginTop: spacing.md,
+  },
+  historyJump: {
+    minHeight: MIN_TOUCH_TARGET,
+    backgroundColor: colors.surface,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  historyJumpText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.accentInk,
+  },
+  pressed: {
+    opacity: 0.72,
   },
   section: {
     marginBottom: spacing.lg,

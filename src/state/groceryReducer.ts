@@ -13,6 +13,8 @@ export const DEFAULT_LIST_ENGINE: ListEngine = 'flashlist';
 
 export const DEFAULT_KEYBOARD_FOCUS_WRAPPERS = true;
 
+export const DEFAULT_NON_FOCUSABLE_HEADER = true;
+
 export interface GrocerySettings {
   showCheckedItems: boolean;
   groupByAisle: boolean;
@@ -20,6 +22,8 @@ export interface GrocerySettings {
   shortListMode: boolean;
   listEngine: ListEngine;
   keyboardFocusWrappers: boolean;
+  /** When true, hides native nav header and marks custom header non-focusable so VoiceOver lands directly inside the vertical list. */
+  nonFocusableHeader: boolean;
 }
 
 export interface GroceryState {
@@ -38,6 +42,7 @@ export type GroceryAction =
   | { type: 'SET_SHORT_LIST_MODE'; value: boolean }
   | { type: 'SET_LIST_ENGINE'; engine: ListEngine }
   | { type: 'SET_KEYBOARD_FOCUS_WRAPPERS'; value: boolean }
+  | { type: 'SET_NON_FOCUSABLE_HEADER'; value: boolean }
   | { type: 'RESET_DEMO_DATA' };
 
 export const INITIAL_SETTINGS: GrocerySettings = {
@@ -46,6 +51,7 @@ export const INITIAL_SETTINGS: GrocerySettings = {
   shortListMode: false,
   listEngine: DEFAULT_LIST_ENGINE,
   keyboardFocusWrappers: DEFAULT_KEYBOARD_FOCUS_WRAPPERS,
+  nonFocusableHeader: DEFAULT_NON_FOCUSABLE_HEADER,
 };
 
 export function createInitialGroceryState(): GroceryState {
@@ -141,6 +147,12 @@ export function groceryReducer(state: GroceryState, action: GroceryAction): Groc
       return {
         ...state,
         settings: { ...state.settings, keyboardFocusWrappers: action.value },
+      };
+
+    case 'SET_NON_FOCUSABLE_HEADER':
+      return {
+        ...state,
+        settings: { ...state.settings, nonFocusableHeader: action.value },
       };
 
     case 'RESET_DEMO_DATA':
