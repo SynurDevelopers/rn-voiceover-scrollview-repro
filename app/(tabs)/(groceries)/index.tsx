@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useState } from 'react';
+import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
@@ -8,6 +8,10 @@ import { FocusGroup, FocusablePressable } from '../../../src/components/focusabl
 import { GroceriesListHeader } from '../../../src/components/GroceriesListHeader';
 import { GroceryRow } from '../../../src/components/GroceryRow';
 import { createListEngineLifecycleRef } from '../../../src/debug/voiceOverLog';
+import {
+  FocusRestorePlaceholder,
+  useScreenFocusRestore,
+} from '../../../src/hooks/useScreenFocusRestore';
 import { GroceryListRow } from '../../../src/state/groceryReducer';
 import { useGroceries } from '../../../src/state/GroceryContext';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../../../src/theme/tokens';
@@ -93,10 +97,22 @@ export default function GroceriesScreen() {
     router.push('/shopping-history');
   }, [router]);
 
-  const { shortListMode, listEngine, keyboardFocusWrappers, nonFocusableHeader } = state.settings;
+  const { shortListMode, listEngine, keyboardFocusWrappers, nonFocusableHeader, focusRestore } =
+    state.settings;
+  const firstRowRef = useRef<View | null>(null);
+  const { isWaiting: isFocusRestoreWaiting } = useScreenFocusRestore({
+    screenId: 'groceries',
+    enabled: focusRestore,
+    targetRef: firstRowRef,
+  });
+
+  const firstItemId = useMemo(() => {
+    const firstItemRow = flattenedRows.find((row) => row.type === 'item');
+    return firstItemRow?.type === 'item' ? firstItemRow.item.id : null;
+  }, [flattenedRows]);
 
   const renderFlashListRow = useCallback(
-    ({ item }: ListRenderItemInfo<GroceryListRow>) => {
+    ({ item, index }: ListRenderItemInfo<GroceryListRow>) => {
       if (item.type === 'section-header') {
         return (
           <GroceriesSectionHeader
@@ -120,11 +136,13 @@ export default function GroceriesScreen() {
             isLast={item.isLastInSection}
             onToggle={toggleItem}
             onOpenDetail={handleOpenDetail}
+            focusTargetRef={item.item.id === firstItemId ? firstRowRef : undefined}
+            orderId={`groceries-row-${index}`}
           />
         </View>
       );
     },
-    [handleOpenDetail, nonFocusableHeader, toggleItem]
+    [firstItemId, handleOpenDetail, nonFocusableHeader, toggleItem]
   );
 
   const controlsElement = (
@@ -161,22 +179,24 @@ export default function GroceriesScreen() {
   const emptyElement = <GroceriesEmptyState />;
   const topInset = nonFocusableHeader ? (insets?.top ?? 0) : 0;
 
+  const staticHeaderElement = (
+    <View
+      style={[styles.nonFocusableHeader, { paddingTop: topInset + spacing.xs }]}
+      accessible={false}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      testID="groceries-nonfocusable-header"
+    >
+      <Text style={styles.nonFocusableTitle}>Groceries</Text>
+      <Text style={styles.nonFocusableMeta}>
+        {counts.remaining} left · {listEngine === 'flashlist' ? 'FlashList' : 'ScrollView'}
+      </Text>
+    </View>
+  );
+
   return (
     <FocusGroup style={styles.screen} testID="groceries-focus-group">
-      {nonFocusableHeader ? (
-        <View
-          style={[styles.nonFocusableHeader, { paddingTop: topInset + spacing.sm }]}
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          testID="groceries-nonfocusable-header"
-        >
-          <Text style={styles.nonFocusableTitle}>Groceries</Text>
-          <Text style={styles.nonFocusableMeta}>
-            {counts.remaining} left · {listEngine === 'flashlist' ? 'FlashList' : 'ScrollView'}
-          </Text>
-        </View>
-      ) : null}
+      <FocusRestorePlaceholder visible={isFocusRestoreWaiting} screenId="groceries" />
 
       {listEngine === 'flashlist' ? (
         <FlashList<GroceryListRow>
@@ -187,7 +207,7 @@ export default function GroceriesScreen() {
           keyExtractor={extractRowKey}
           getItemType={getRowType}
           renderItem={renderFlashListRow}
-          ListHeaderComponent={nonFocusableHeader ? undefined : controlsElement}
+          ListHeaderComponent={nonFocusableHeader ? staticHeaderElement : controlsElement}
           ListFooterComponent={nonFocusableHeader ? controlsElement : undefined}
           ListEmptyComponent={emptyElement}
         />
@@ -197,7 +217,7 @@ export default function GroceriesScreen() {
           ref={LOG_SCROLLVIEW_LIFECYCLE}
           {...SHARED_SCROLL_PROPS}
         >
-          {nonFocusableHeader ? null : controlsElement}
+          {nonFocusableHeader ? staticHeaderElement : controlsElement}
 
           {sections.length === 0 ? (
             emptyElement
@@ -220,6 +240,8 @@ export default function GroceriesScreen() {
                       isLast={idx === section.items.length - 1}
                       onToggle={toggleItem}
                       onOpenDetail={handleOpenDetail}
+                      focusTargetRef={item.id === firstItemId ? firstRowRef : undefined}
+                      orderId={`groceries-row-${item.id}`}
                     />
                   ))}
                 </View>
@@ -243,9 +265,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm,
-    backgroundColor: colors.canvas,
+    paddingBottom: spacing.md,
   },
   nonFocusableTitle: {
     fontSize: 22,

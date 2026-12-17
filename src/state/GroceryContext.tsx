@@ -31,6 +31,7 @@ interface GroceryContextValue {
   setListEngine: (engine: ListEngine) => void;
   setKeyboardFocusWrappers: (value: boolean) => void;
   setNonFocusableHeader: (value: boolean) => void;
+  setFocusRestore: (value: boolean) => void;
   resetDemoData: () => void;
 }
 
@@ -60,6 +61,7 @@ export function GroceryProvider({ children }: { children: React.ReactNode }) {
       },
       setNonFocusableHeader: (value) =>
         dispatch({ type: 'SET_NON_FOCUSABLE_HEADER', value }),
+      setFocusRestore: (value) => dispatch({ type: 'SET_FOCUS_RESTORE', value }),
       resetDemoData: () => {
         dispatch({ type: 'RESET_DEMO_DATA' });
         logKeyboardFocusWrappersSetting(INITIAL_SETTINGS.keyboardFocusWrappers);

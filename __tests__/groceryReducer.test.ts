@@ -1,5 +1,6 @@
 import {
   createInitialGroceryState,
+  DEFAULT_FOCUS_RESTORE,
   DEFAULT_KEYBOARD_FOCUS_WRAPPERS,
   DEFAULT_LIST_ENGINE,
   DEFAULT_NON_FOCUSABLE_HEADER,
@@ -152,6 +153,25 @@ describe('groceryReducer', () => {
 
     const reset = groceryReducer(headerFocusable, { type: 'RESET_DEMO_DATA' });
     expect(reset.settings.nonFocusableHeader).toBe(true);
+  });
+
+  it('starts with focusRestore on, toggles it alone, and resets it back on', () => {
+    const initial = createInitialGroceryState();
+    expect(initial.settings.focusRestore).toBe(DEFAULT_FOCUS_RESTORE);
+    expect(initial.settings.focusRestore).toBe(true);
+
+    const disabled = groceryReducer(initial, {
+      type: 'SET_FOCUS_RESTORE',
+      value: false,
+    });
+    expect(disabled.settings).toEqual({
+      ...initial.settings,
+      focusRestore: false,
+    });
+    expect(disabled.items).toBe(initial.items);
+
+    const reset = groceryReducer(disabled, { type: 'RESET_DEMO_DATA' });
+    expect(reset.settings.focusRestore).toBe(true);
   });
 
   it('flattens Full grouped rows into 4 section headers and 18 items with stable keys and section boundaries', () => {

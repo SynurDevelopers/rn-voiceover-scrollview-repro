@@ -10,20 +10,36 @@ export type FocusablePressableProps = Omit<PressableProps, KeyboardOwnedCallback
   onPress?: () => void;
   /** Layout for the element that sits in the parent: the library view when wrapped. */
   containerStyle?: StyleProp<ViewStyle>;
+  /** Ref to the underlying Pressable host view for AccessibilityInfo.sendAccessibilityEvent. */
+  focusTargetRef?: React.RefObject<View | null>;
+  /** Optional react-native-external-keyboard tab-stop order id. */
+  orderId?: string;
 };
 
-export function FocusablePressable({ containerStyle, ...pressableProps }: FocusablePressableProps) {
+export function FocusablePressable({
+  containerStyle,
+  focusTargetRef,
+  orderId,
+  ...pressableProps
+}: FocusablePressableProps) {
   const areWrappersEnabled = useAreKeyboardFocusWrappersEnabled();
 
   if (areWrappersEnabled) {
-    return <KeyboardExtendedPressable containerStyle={containerStyle} {...pressableProps} />;
+    return (
+      <KeyboardExtendedPressable
+        containerStyle={containerStyle}
+        componentRef={focusTargetRef}
+        orderId={orderId}
+        {...pressableProps}
+      />
+    );
   }
   if (containerStyle) {
     return (
       <View style={containerStyle}>
-        <Pressable {...pressableProps} />
+        <Pressable ref={focusTargetRef} {...pressableProps} />
       </View>
     );
   }
-  return <Pressable {...pressableProps} />;
+  return <Pressable ref={focusTargetRef} {...pressableProps} />;
 }

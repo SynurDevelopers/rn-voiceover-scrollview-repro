@@ -65,6 +65,7 @@ jest.mock('expo-router', () => ({
   }),
   useLocalSearchParams: () => mockParams,
   useNavigation: () => ({ navigate: mockNavigate }),
+  useFocusEffect: () => {},
   Stack: {
     Screen: ({ options }: { options: unknown }) => {
       mockScreenOptions(options);
@@ -417,6 +418,11 @@ describe('PantryList screens', () => {
       queryByTestId('settings-nonfocusable-header', { includeHiddenElements: true })
     ).toBeNull();
     expect(getByRole('header', { name: 'Produce' })).toBeTruthy();
+
+    const focusRestoreSwitch = getByTestId('switch-focus-restore');
+    expect(focusRestoreSwitch.props.value).toBe(true);
+    await fireEvent(focusRestoreSwitch, 'valueChange', false);
+    expect(getByTestId('switch-focus-restore').props.value).toBe(false);
   });
 
   it('renders ReproGuideScreen with deep paths, the 2x2x2 matrix, interpretation, and unverified status', async () => {

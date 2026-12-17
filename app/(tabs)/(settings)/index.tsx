@@ -1,9 +1,13 @@
-import React, { useContext } from 'react';
+import React, { useContext, useRef } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { FocusGroup } from '../../../src/components/focusable';
 import { SettingRow } from '../../../src/components/SettingRow';
+import {
+  FocusRestorePlaceholder,
+  useScreenFocusRestore,
+} from '../../../src/hooks/useScreenFocusRestore';
 import { useGroceries } from '../../../src/state/GroceryContext';
 import { colors, radii, spacing } from '../../../src/theme/tokens';
 
@@ -18,10 +22,17 @@ export default function SettingsScreen() {
     setShortListMode,
     setKeyboardFocusWrappers,
     setNonFocusableHeader,
+    setFocusRestore,
     resetDemoData,
   } = useGroceries();
-  const { nonFocusableHeader } = state.settings;
+  const { nonFocusableHeader, focusRestore } = state.settings;
   const topInset = nonFocusableHeader ? (insets?.top ?? 0) : 0;
+  const firstTargetRef = useRef<Text | null>(null);
+  const { isWaiting: isFocusRestoreWaiting } = useScreenFocusRestore({
+    screenId: 'settings',
+    enabled: focusRestore,
+    targetRef: firstTargetRef,
+  });
 
   const handleReset = () => {
     Alert.alert(
@@ -36,25 +47,26 @@ export default function SettingsScreen() {
 
   return (
     <FocusGroup style={styles.screen} testID="settings-focus-group">
-      {nonFocusableHeader ? (
-        <View
-          style={[styles.nonFocusableHeader, { paddingTop: topInset + spacing.sm }]}
-          accessible={false}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          testID="settings-nonfocusable-header"
-        >
-          <Text style={styles.nonFocusableTitle}>Settings</Text>
-        </View>
-      ) : null}
+      <FocusRestorePlaceholder visible={isFocusRestoreWaiting} screenId="settings" />
       <ScrollView
         testID="settings-scroll-view"
         style={styles.scroll}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
       >
+        {nonFocusableHeader ? (
+          <View
+            style={[styles.nonFocusableHeader, { paddingTop: topInset }]}
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            testID="settings-nonfocusable-header"
+          >
+            <Text style={styles.nonFocusableTitle}>Settings</Text>
+          </View>
+        ) : null}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle} accessibilityRole="header">
+          <Text ref={firstTargetRef} style={styles.sectionTitle} accessibilityRole="header">
             List Preferences
           </Text>
           <View style={styles.card}>
@@ -101,8 +113,17 @@ export default function SettingsScreen() {
               subtitle="Hide nav header so VoiceOver lands directly inside the list"
               value={state.settings.nonFocusableHeader}
               onValueChange={setNonFocusableHeader}
-              isLast
               testID="switch-non-focusable-header"
+            />
+            <SettingRow
+              kind="switch"
+              icon="locate-outline"
+              title="Focus-Restore Placeholder (200ms)"
+              subtitle="Render silent full-screen placeholder then send focus event after 200ms"
+              value={state.settings.focusRestore}
+              onValueChange={setFocusRestore}
+              isLast
+              testID="switch-focus-restore"
             />
           </View>
         </View>
@@ -166,9 +187,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
   },
   nonFocusableHeader: {
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.sm,
-    backgroundColor: colors.canvas,
+    paddingBottom: spacing.xs,
   },
   nonFocusableTitle: {
     fontSize: 22,

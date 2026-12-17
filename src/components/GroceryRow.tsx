@@ -10,9 +10,18 @@ interface GroceryRowProps {
   isLast: boolean;
   onToggle: (id: string) => void;
   onOpenDetail: (id: string) => void;
+  focusTargetRef?: React.RefObject<View | null>;
+  orderId?: string;
 }
 
-export function GroceryRow({ item, isLast, onToggle, onOpenDetail }: GroceryRowProps) {
+export function GroceryRow({
+  item,
+  isLast,
+  onToggle,
+  onOpenDetail,
+  focusTargetRef,
+  orderId,
+}: GroceryRowProps) {
   return (
     <View style={[styles.row, !isLast && styles.rowBorder]}>
       <FocusablePressable
@@ -29,6 +38,8 @@ export function GroceryRow({ item, isLast, onToggle, onOpenDetail }: GroceryRowP
       </FocusablePressable>
 
       <FocusablePressable
+        focusTargetRef={focusTargetRef}
+        orderId={orderId}
         onPress={() => onOpenDetail(item.id)}
         containerStyle={styles.detailContainer}
         style={({ pressed }) => [styles.detailHit, pressed && styles.pressed]}

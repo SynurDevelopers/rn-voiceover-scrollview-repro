@@ -15,6 +15,8 @@ export const DEFAULT_KEYBOARD_FOCUS_WRAPPERS = true;
 
 export const DEFAULT_NON_FOCUSABLE_HEADER = true;
 
+export const DEFAULT_FOCUS_RESTORE = true;
+
 export interface GrocerySettings {
   showCheckedItems: boolean;
   groupByAisle: boolean;
@@ -24,6 +26,8 @@ export interface GrocerySettings {
   keyboardFocusWrappers: boolean;
   /** When true, hides native nav header and marks custom header non-focusable so VoiceOver lands directly inside the vertical list. */
   nonFocusableHeader: boolean;
+  /** When true, runs the 200ms focus-restore placeholder + sendAccessibilityEvent('focus') flow on screen focus. */
+  focusRestore: boolean;
 }
 
 export interface GroceryState {
@@ -43,6 +47,7 @@ export type GroceryAction =
   | { type: 'SET_LIST_ENGINE'; engine: ListEngine }
   | { type: 'SET_KEYBOARD_FOCUS_WRAPPERS'; value: boolean }
   | { type: 'SET_NON_FOCUSABLE_HEADER'; value: boolean }
+  | { type: 'SET_FOCUS_RESTORE'; value: boolean }
   | { type: 'RESET_DEMO_DATA' };
 
 export const INITIAL_SETTINGS: GrocerySettings = {
@@ -52,6 +57,7 @@ export const INITIAL_SETTINGS: GrocerySettings = {
   listEngine: DEFAULT_LIST_ENGINE,
   keyboardFocusWrappers: DEFAULT_KEYBOARD_FOCUS_WRAPPERS,
   nonFocusableHeader: DEFAULT_NON_FOCUSABLE_HEADER,
+  focusRestore: DEFAULT_FOCUS_RESTORE,
 };
 
 export function createInitialGroceryState(): GroceryState {
@@ -153,6 +159,12 @@ export function groceryReducer(state: GroceryState, action: GroceryAction): Groc
       return {
         ...state,
         settings: { ...state.settings, nonFocusableHeader: action.value },
+      };
+
+    case 'SET_FOCUS_RESTORE':
+      return {
+        ...state,
+        settings: { ...state.settings, focusRestore: action.value },
       };
 
     case 'RESET_DEMO_DATA':

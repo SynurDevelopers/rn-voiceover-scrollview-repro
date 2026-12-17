@@ -33,7 +33,14 @@ export type VoiceOverTimelineRecord =
     }
   | { kind: 'screenReader'; timestampMs: number; isEnabled: boolean }
   | { kind: 'listEngine'; timestampMs: number; engine: ListEngine; phase: 'mount' | 'unmount' }
-  | { kind: 'keyboardFocusWrappers'; timestampMs: number; isEnabled: boolean };
+  | { kind: 'keyboardFocusWrappers'; timestampMs: number; isEnabled: boolean }
+  | {
+      kind: 'focusRestore';
+      timestampMs: number;
+      screenId: string;
+      phase: 'waiting' | 'sendFocus';
+      hasTarget: boolean | null;
+    };
 
 type NavigationTimelineListener = (event: { data?: unknown }) => void;
 
@@ -100,6 +107,12 @@ function describeRecord(
       return `listEngine ${record.engine} ${record.phase}`;
     case 'keyboardFocusWrappers':
       return `setting keyboardFocusWrappers=${describeOnOff(record.isEnabled)}`;
+    case 'focusRestore':
+      return joinFields([
+        `focusRestore screen=${record.screenId}`,
+        `phase=${record.phase}`,
+        record.hasTarget === null ? null : `hasTarget=${record.hasTarget}`,
+      ]);
     case 'navigation':
       return joinFields([
         `nav ${record.navigator} ${record.eventName}`,
@@ -241,6 +254,24 @@ export function logKeyboardFocusWrappersSetting(isEnabled: boolean): void {
     return;
   }
   printRecord(logger, { kind: 'keyboardFocusWrappers', timestampMs: logger.nowMs(), isEnabled });
+}
+
+export function logFocusRestoreEvent(
+  screenId: string,
+  phase: 'waiting' | 'sendFocus',
+  hasTarget: boolean | null
+): void {
+  const logger = timelineLogger;
+  if (!logger) {
+    return;
+  }
+  printRecord(logger, {
+    kind: 'focusRestore',
+    timestampMs: logger.nowMs(),
+    screenId,
+    phase,
+    hasTarget,
+  });
 }
 
 export function useVoiceOverTimeline(): void {
