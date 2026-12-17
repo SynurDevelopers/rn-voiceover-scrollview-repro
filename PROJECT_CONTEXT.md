@@ -61,13 +61,15 @@ To keep the reproducer minimal yet realistic and easy to test on a physical iPho
 - **App theme:** Minimal **Grocery List** app with realistic demo data and a lightweight **Settings** screen.
 - **Navigation topology:** Expo Router JS `<Tabs>` hosting **two independent nested `<Stack>` navigators** kept mounted in memory:
   1. **Groceries Stack (`(groceries)`):**
-     - `index` — Grocery List with a live **Engine** toggle (`FlashList` default / `ScrollView`, mounting strictly one vertical scroll container at a time) and **Length** toggle (**Full (18)** multi-page scrollable vs. **Short (4)** single-page non-scrollable), forming a 2x2 isolation matrix.
+     - `index` — Grocery List with a live **Engine** toggle (`FlashList` default / `ScrollView`, mounting strictly one vertical scroll container at a time) and **Length** toggle (**Full (18)** multi-page scrollable vs. **Short (4)** single-page non-scrollable), forming the engine × length part of the isolation matrix.
      - `item/[id]` — Pushed Item Detail screen (inside a `<ScrollView>`) to allow testing same-stack push/pop vs. cross-stack tab switching.
   2. **Settings Stack (`(settings)`):**
-     - `index` — Lightweight Settings screen inside a `<ScrollView>` (Show Checked Items, Group by Aisle, Short List Mode, Reset Demo Data).
-     - `repro-guide` — Pushed screen inside the Settings stack with the step-by-step VoiceOver test protocol, 2x2 matrix + outcome interpretation, and live environment readout including `@shopify/flash-list` version.
+     - `index` — Lightweight Settings screen inside a `<ScrollView>` (Show Checked Items, Group by Aisle, Short List Mode, Keyboard Focus Wrappers, Reset Demo Data).
+     - `repro-guide` — Pushed screen inside the Settings stack with the step-by-step VoiceOver test protocol, engine × length × keyboard wrappers matrix + outcome interpretation, and live environment readout including `@shopify/flash-list` version.
 
-## 2x2 Isolation Matrix & Outcome Interpretation
+## Isolation Matrix & Outcome Interpretation
+
+Each cell below runs twice: **Keyboard Focus Wrappers** on (default; controls wrapped in `react-native-external-keyboard` `0.6.7`, as in the owner's app) and off (plain `Pressable` / `TextInput`). See README → Keyboard Focus Wrappers.
 
 | Cell | Container | Content Height |
 | --- | --- | --- |
@@ -80,16 +82,18 @@ To keep the reproducer minimal yet realistic and easy to test on a physical iPho
 - **Reproduces on FlashList only:** Isolates a FlashList v2-specific trigger (for example, default `maintainVisibleContentPosition` or `<ScrollAnchor>`).
 - **Reproduces on Full (18) only:** Ties the trigger to scrollable multi-page content rather than single-page containers.
 - **Reproduces on neither:** Points to a condition outside this minimal two-stack topology.
+- **Stale focus only with wrappers on:** Points at `react-native-external-keyboard` (the focus line's `kbWrapper` field names the library view).
+- **Stale focus with wrappers on and off:** Points at the screens (`react-native-screens`, Expo Router) or iOS 27 UIKit.
 
 ## Steps to Reproduce with This App
 
 1. Build and install an iOS development client on an iPhone SE (3rd generation) running iOS 27.2.1 (`npx expo run:ios --device`).
 2. Enable **VoiceOver** in iOS Settings → Accessibility → VoiceOver (optionally enable **Caption Panel** to verify the spoken transcript).
-3. Open the **Groceries** tab (Stack A) and choose a cell of the 2x2 matrix (**FlashList** or **ScrollView**, **Full (18)** or **Short (4)**).
+3. Open the **Groceries** tab (Stack A) and choose an engine (**FlashList** or **ScrollView**) and a length (**Full (18)** or **Short (4)**); set **Keyboard Focus Wrappers** on or off in Settings.
 4. Optionally push an item detail screen (`item/[id]`) and pop back to compare same-stack transitions.
 5. Switch to the **Settings** tab (Stack B) while the Groceries stack stays mounted in memory (optionally push **VoiceOver Repro Guide** inside Stack B).
 6. Switch back to the **Groceries** tab (Stack A) **without scrolling**.
-7. Wait **1 to 2 seconds** after VoiceOver focus lands on the screen and record the result across all four cells.
+7. Wait **1 to 2 seconds** after VoiceOver focus lands on the screen and record the result across all eight cells.
 
 ### Expected Behaviour
 - VoiceOver makes **no** scroll page status announcement when returning without scrolling.
@@ -100,7 +104,7 @@ To keep the reproducer minimal yet realistic and easy to test on a physical iPho
 
 ## Follow-up Checklist for `#60838`
 
-- [ ] Run the 2x2 matrix on physical iPhone SE (iOS 27.2.1) with this Expo SDK 57 / RN `0.86.3` / `@shopify/flash-list` `2.0.2` app (currently unverified on device).
+- [ ] Run the engine × length × keyboard wrappers matrix on physical iPhone SE (iOS 27.2.1) with this Expo SDK 57 / RN `0.86.3` / `@shopify/flash-list` `2.0.2` / `react-native-external-keyboard` `0.6.7` app (currently unverified on device).
 - [ ] Record a short PII-free screen recording with VoiceOver Caption Panel running 2–3 seconds past focus landing for each reproducing cell.
 - [ ] Capture `npx @react-native-community/cli info` output.
 - [ ] Retest on latest supported React Native (`0.88.x` / `0.89.x`) and link the reproducer on `#60838`.

@@ -1,7 +1,8 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GroceryItem } from '../data/demoGroceries';
+import { FocusablePressable } from './focusable';
 import { colors, MIN_TOUCH_TARGET, radii, spacing } from '../theme/tokens';
 
 interface GroceryRowProps {
@@ -9,12 +10,21 @@ interface GroceryRowProps {
   isLast: boolean;
   onToggle: (id: string) => void;
   onOpenDetail: (id: string) => void;
+  focusTargetRef?: React.RefObject<View | null>;
+  orderId?: string;
 }
 
-export function GroceryRow({ item, isLast, onToggle, onOpenDetail }: GroceryRowProps) {
+export function GroceryRow({
+  item,
+  isLast,
+  onToggle,
+  onOpenDetail,
+  focusTargetRef,
+  orderId,
+}: GroceryRowProps) {
   return (
     <View style={[styles.row, !isLast && styles.rowBorder]}>
-      <Pressable
+      <FocusablePressable
         onPress={() => onToggle(item.id)}
         style={styles.checkboxHit}
         accessibilityRole="checkbox"
@@ -25,10 +35,13 @@ export function GroceryRow({ item, isLast, onToggle, onOpenDetail }: GroceryRowP
         <View style={[styles.checkbox, item.checked && styles.checkboxChecked]}>
           {item.checked ? <Ionicons name="checkmark" size={14} color={colors.surface} /> : null}
         </View>
-      </Pressable>
+      </FocusablePressable>
 
-      <Pressable
+      <FocusablePressable
+        focusTargetRef={focusTargetRef}
+        orderId={orderId}
         onPress={() => onOpenDetail(item.id)}
+        containerStyle={styles.detailContainer}
         style={({ pressed }) => [styles.detailHit, pressed && styles.pressed]}
         accessibilityRole="button"
         accessibilityLabel={`${item.name}, ${item.quantity}${item.checked ? ', purchased' : ''}`}
@@ -50,7 +63,7 @@ export function GroceryRow({ item, isLast, onToggle, onOpenDetail }: GroceryRowP
           </Text>
           <Ionicons name="chevron-forward" size={16} color={colors.inkMuted} />
         </View>
-      </Pressable>
+      </FocusablePressable>
     </View>
   );
 }
@@ -87,8 +100,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
     borderColor: colors.accent,
   },
-  detailHit: {
+  detailContainer: {
     flex: 1,
+  },
+  detailHit: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

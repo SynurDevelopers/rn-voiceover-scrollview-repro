@@ -1,6 +1,7 @@
 import React from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { FocusablePressable } from './focusable';
 import { colors, MIN_TOUCH_TARGET, spacing } from '../theme/tokens';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -18,6 +19,7 @@ interface SwitchSettingRowProps {
 
 interface LinkSettingRowProps {
   kind: 'link';
+  accessibilityLabel?: string;
   icon: IconName;
   title: string;
   subtitle?: string;
@@ -66,7 +68,7 @@ export function SettingRow(props: SettingRowProps) {
   }
 
   return (
-    <Pressable
+    <FocusablePressable
       onPress={props.onPress}
       style={({ pressed }) => [
         styles.row,
@@ -75,7 +77,7 @@ export function SettingRow(props: SettingRowProps) {
       ]}
       accessibilityRole="button"
       accessibilityLabel={
-        props.valueLabel ? `${props.title}, ${props.valueLabel}` : props.title
+        props.accessibilityLabel ?? (props.valueLabel ? `${props.title}, ${props.valueLabel}` : props.title)
       }
       accessibilityHint={props.subtitle}
       testID={props.testID}
@@ -99,7 +101,7 @@ export function SettingRow(props: SettingRowProps) {
           <Ionicons name="chevron-forward" size={16} color={colors.inkMuted} />
         ) : null}
       </View>
-    </Pressable>
+    </FocusablePressable>
   );
 }
 
