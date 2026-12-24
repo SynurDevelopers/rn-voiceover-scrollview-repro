@@ -1,17 +1,43 @@
 import React, { useRef } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
 import { act, render } from '@testing-library/react-native';
+import { logFocusRestorePhase, logFocusRestoreTargetResolved } from '../src/debug/voiceOverLog';
 import {
   FOCUS_RESTORE_DELAY_MS,
   FocusRestorePlaceholder,
   useScreenFocusRestore,
 } from '../src/hooks/useScreenFocusRestore';
 
-jest.mock('expo-router', () => ({
-  useFocusEffect: (effect: () => void | (() => void)) => {
-    const react = require('react');
-    react.useEffect(effect, [effect]);
+jest.mock('../src/debug/voiceOverLog', () => ({
+  createFocusRestorePlaceholderLifecycleRef: jest.fn(),
+  logFocusRestorePhase: jest.fn(),
+  logFocusRestoreTargetResolved: jest.fn(),
+}));
+
+type NavListener = () => void;
+const listeners: Record<string, Set<NavListener>> = {
+  focus: new Set(),
+  blur: new Set(),
+};
+let mockIsFocused = true;
+
+function emitNavEvent(event: 'focus' | 'blur') {
+  mockIsFocused = event === 'focus';
+  listeners[event].forEach((cb) => cb());
+}
+
+const mockNavigation = {
+  isFocused: () => mockIsFocused,
+  addListener: (event: 'focus' | 'blur', cb: NavListener) => {
+    listeners[event].add(cb);
+    return () => {
+      listeners[event].delete(cb);
+    };
   },
+};
+
+jest.mock('expo-router', () => ({
+  useNavigation: () => mockNavigation,
 }));
 
 function Harness({ enabled }: { enabled: boolean }) {
@@ -33,6 +59,9 @@ function Harness({ enabled }: { enabled: boolean }) {
 describe('useScreenFocusRestore', () => {
   beforeEach(() => {
     jest.useFakeTimers();
+    mockIsFocused = true;
+    listeners.focus.clear();
+    listeners.blur.clear();
   });
 
   afterEach(() => {
@@ -62,6 +91,30 @@ describe('useScreenFocusRestore', () => {
     expect(sendSpy).toHaveBeenCalledWith(expect.anything(), 'focus');
   });
 
+  it('re-runs the 200ms placeholder and focus-send sequence when the screen blurs and focuses again', async () => {
+    const sendSpy = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => {});
+
+    const { getByTestId, queryByTestId } = await render(<Harness enabled />);
+    await act(async () => {
+      jest.advanceTimersByTime(FOCUS_RESTORE_DELAY_MS);
+    });
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      emitNavEvent('blur');
+      emitNavEvent('focus');
+    });
+    expect(getByTestId('demo-focus-restore-placeholder')).toBeTruthy();
+
+    await act(async () => {
+      jest.advanceTimersByTime(FOCUS_RESTORE_DELAY_MS);
+    });
+    expect(queryByTestId('demo-focus-restore-placeholder')).toBeNull();
+    expect(sendSpy).toHaveBeenCalledTimes(2);
+  });
+
   it('does not mount placeholder or send focus when disabled', async () => {
     const sendSpy = jest
       .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
@@ -74,6 +127,49 @@ describe('useScreenFocusRestore', () => {
       jest.advanceTimersByTime(FOCUS_RESTORE_DELAY_MS);
     });
 
+    expect(sendSpy).not.toHaveBeenCalled();
+  });
+
+  it('logs waiting, timer fired, the resolved target, and the sent focus in that order', async () => {
+    jest.spyOn(AccessibilityInfo, 'sendAccessibilityEvent').mockImplementation(() => {});
+    const loggedSteps: string[] = [];
+    jest
+      .mocked(logFocusRestorePhase)
+      .mockImplementation((screenId, phase) => loggedSteps.push(`${screenId}:${phase}`));
+    jest
+      .mocked(logFocusRestoreTargetResolved)
+      .mockImplementation((screenId, target) =>
+        loggedSteps.push(`${screenId}:targetResolved:${target === null ? 'null' : 'view'}`)
+      );
+
+    await render(<Harness enabled />);
+    await act(async () => {
+      jest.advanceTimersByTime(FOCUS_RESTORE_DELAY_MS);
+    });
+
+    expect(loggedSteps).toEqual([
+      'demo:waiting',
+      'demo:timerFired',
+      'demo:targetResolved:view',
+      'demo:sendFocus',
+    ]);
+  });
+
+  it('logs cancelled, and sends no focus, when the screen blurs before the timer fires', async () => {
+    const sendSpy = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => {});
+
+    await render(<Harness enabled />);
+    await act(async () => {
+      emitNavEvent('blur');
+      jest.advanceTimersByTime(FOCUS_RESTORE_DELAY_MS);
+    });
+
+    expect(jest.mocked(logFocusRestorePhase).mock.calls).toEqual([
+      ['demo', 'waiting'],
+      ['demo', 'cancelled'],
+    ]);
     expect(sendSpy).not.toHaveBeenCalled();
   });
 });

@@ -34,22 +34,26 @@ public final class VoiceOverLoggerModule: Module {
     OnCreate {
       #if DEBUG
       ScrollViewProbes.shared.install()
+      AccessibilityEventPostProbe.shared.install()
       #endif
     }
 
     OnStartObserving(voiceOverRecordEvent) {
       self.startObservingAccessibility()
       self.startForwardingScrollViewProbeRecords()
+      self.startForwardingAccessibilityEventPostRecords()
     }
 
     OnStopObserving(voiceOverRecordEvent) {
       self.stopObservingAccessibility()
       ScrollViewProbes.shared.setRecordSink(nil)
+      AccessibilityEventPostProbe.shared.setRecordSink(nil)
     }
 
     OnDestroy {
       self.stopObservingAccessibility()
       ScrollViewProbes.shared.setRecordSink(nil)
+      AccessibilityEventPostProbe.shared.setRecordSink(nil)
     }
   }
 
@@ -58,6 +62,13 @@ public final class VoiceOverLoggerModule: Module {
       self?.emit(record)
     }
     emit(ScrollViewProbes.shared.installRecord())
+  }
+
+  private func startForwardingAccessibilityEventPostRecords() {
+    AccessibilityEventPostProbe.shared.setRecordSink { [weak self] record in
+      self?.emit(record)
+    }
+    emit(AccessibilityEventPostProbe.shared.installRecord())
   }
 
   private func startObservingAccessibility() {

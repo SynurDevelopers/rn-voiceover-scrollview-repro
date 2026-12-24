@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, findNodeHandle, type HostInstance } from 'react-native';
 import {
   VOICE_OVER_RECORD_EVENT,
   VoiceOverLogger,
@@ -10,6 +10,15 @@ import {
   type VoiceOverNativeRecord,
 } from '../../modules/voiceover-logger';
 import { DEFAULT_KEYBOARD_FOCUS_WRAPPERS, type ListEngine } from '../state/groceryReducer';
+import { describeAccessibilityEventPostRecord } from './accessibilityEventPostFormat';
+import {
+  describeFocusRestoreRecord,
+  isFocusRestoreCause,
+  type FocusRestoreRecord,
+  type FocusRestoreStepPhase,
+  type NavigationCause,
+  type NavigatorTimelineName,
+} from './focusRestoreTimeline';
 import { describeScrollViewProbeRecord } from './scrollViewProbeFormat';
 import {
   MISSING_VALUE,
@@ -17,8 +26,6 @@ import {
   describeWindowState,
   joinFields,
 } from './timelineFields';
-
-export type NavigatorTimelineName = 'root-stack' | 'tabs' | 'groceries-stack' | 'settings-stack';
 
 export type VoiceOverTimelineRecord =
   | VoiceOverNativeRecord
@@ -34,13 +41,7 @@ export type VoiceOverTimelineRecord =
   | { kind: 'screenReader'; timestampMs: number; isEnabled: boolean }
   | { kind: 'listEngine'; timestampMs: number; engine: ListEngine; phase: 'mount' | 'unmount' }
   | { kind: 'keyboardFocusWrappers'; timestampMs: number; isEnabled: boolean }
-  | {
-      kind: 'focusRestore';
-      timestampMs: number;
-      screenId: string;
-      phase: 'waiting' | 'sendFocus';
-      hasTarget: boolean | null;
-    };
+  | FocusRestoreRecord;
 
 type NavigationTimelineListener = (event: { data?: unknown }) => void;
 
@@ -62,7 +63,14 @@ const ASSISTIVE_TECHNOLOGY_SUFFIX = 'Identifier';
 
 const timelineLogger: VoiceOverLoggerNativeModule | null = __DEV__ ? VoiceOverLogger : null;
 
+// react-native 0.86.3 RendererProxy.d.ts types findNodeHandle for class components only; the Fabric
+// renderer it calls also resolves host instances (ReactNativeElement.__nativeTag).
+const findHostInstanceNativeTag = findNodeHandle as unknown as (
+  hostInstance: HostInstance
+) => number | null;
+
 let keyboardFocusWrappersForTimeline = DEFAULT_KEYBOARD_FOCUS_WRAPPERS;
+let latestNavigationCause: NavigationCause | null = null;
 
 export function decodeAccessibilityTraits(
   traitsHex: string,
@@ -108,11 +116,7 @@ function describeRecord(
     case 'keyboardFocusWrappers':
       return `setting keyboardFocusWrappers=${describeOnOff(record.isEnabled)}`;
     case 'focusRestore':
-      return joinFields([
-        `focusRestore screen=${record.screenId}`,
-        `phase=${record.phase}`,
-        record.hasTarget === null ? null : `hasTarget=${record.hasTarget}`,
-      ]);
+      return describeFocusRestoreRecord(record);
     case 'navigation':
       return joinFields([
         `nav ${record.navigator} ${record.eventName}`,
@@ -125,6 +129,9 @@ function describeRecord(
     case 'scrollGeometry':
     case 'scrollProbeInstall':
       return describeScrollViewProbeRecord(record);
+    case 'accessibilityEventPost':
+    case 'accessibilityEventHookInstall':
+      return describeAccessibilityEventPostRecord(record);
   }
 }
 
@@ -208,16 +215,22 @@ function createNavigationTimelineListeners<EventName extends string>(
     Object.fromEntries(
       eventNames.map((eventName) => [
         eventName,
-        (event: { data?: unknown }) =>
+        (event: { data?: unknown }) => {
+          const timestampMs = logger.nowMs();
+          const isClosing = readClosingFlag(event.data);
+          if (isFocusRestoreCause(navigator, eventName, isClosing)) {
+            latestNavigationCause = { navigator, eventName, routeName: route.name, timestampMs };
+          }
           printRecord(logger, {
             kind: 'navigation',
-            timestampMs: logger.nowMs(),
+            timestampMs,
             navigator,
             eventName,
             routeName: route.name,
-            isClosing: readClosingFlag(event.data),
+            isClosing,
             keyboardFocusWrappers: keyboardFocusWrappersForTimeline,
-          }),
+          });
+        },
       ])
     ) as Partial<Record<EventName, NavigationTimelineListener>>;
 }
@@ -256,10 +269,17 @@ export function logKeyboardFocusWrappersSetting(isEnabled: boolean): void {
   printRecord(logger, { kind: 'keyboardFocusWrappers', timestampMs: logger.nowMs(), isEnabled });
 }
 
-export function logFocusRestoreEvent(
+export function logFocusRestorePhase(screenId: string, phase: FocusRestoreStepPhase): void {
+  const logger = timelineLogger;
+  if (!logger) {
+    return;
+  }
+  printRecord(logger, { kind: 'focusRestore', timestampMs: logger.nowMs(), screenId, phase });
+}
+
+export function logFocusRestoreTargetResolved(
   screenId: string,
-  phase: 'waiting' | 'sendFocus',
-  hasTarget: boolean | null
+  target: HostInstance | null
 ): void {
   const logger = timelineLogger;
   if (!logger) {
@@ -269,9 +289,34 @@ export function logFocusRestoreEvent(
     kind: 'focusRestore',
     timestampMs: logger.nowMs(),
     screenId,
-    phase,
-    hasTarget,
+    phase: 'targetResolved',
+    nativeTag: target === null ? null : findHostInstanceNativeTag(target),
   });
+}
+
+export function createFocusRestorePlaceholderLifecycleRef(
+  screenId: string
+): ((mountedPlaceholder: unknown) => () => void) | undefined {
+  const logger = timelineLogger;
+  if (!logger) {
+    return undefined;
+  }
+  return () => {
+    printRecord(logger, {
+      kind: 'focusRestore',
+      timestampMs: logger.nowMs(),
+      screenId,
+      phase: 'placeholderMount',
+      navigationCause: latestNavigationCause,
+    });
+    return () =>
+      printRecord(logger, {
+        kind: 'focusRestore',
+        timestampMs: logger.nowMs(),
+        screenId,
+        phase: 'placeholderUnmount',
+      });
+  };
 }
 
 export function useVoiceOverTimeline(): void {

@@ -57,6 +57,13 @@ export type FocusedElementDescription = {
   hostView: HostViewDescription | null;
 };
 
+export type AccessibilityEventTargetView = ViewPlacement & {
+  className: string;
+  testID: string | null;
+  accessibilityLabel: string | null;
+  enclosingScrollView: (ScrollViewIdentity & { className: string }) | null;
+};
+
 export type VoiceOverNativeRecord =
   | {
       kind: 'focus';
@@ -104,6 +111,20 @@ export type VoiceOverNativeRecord =
       kind: 'scrollProbeInstall';
       timestampMs: number;
       hookedClassName: string;
+      isInstalled: boolean;
+    }
+  | {
+      kind: 'accessibilityEventPost';
+      timestampMs: number;
+      reactTag: number;
+      eventType: string;
+      postedNotification: string | null;
+      view: AccessibilityEventTargetView | null;
+    }
+  | {
+      kind: 'accessibilityEventHookInstall';
+      timestampMs: number;
+      hookedMethod: string;
       isInstalled: boolean;
     };
 

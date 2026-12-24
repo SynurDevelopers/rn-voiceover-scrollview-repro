@@ -186,6 +186,32 @@ Reading the two together: a `"Page X of Y"` on the Caption Panel with a `scrollS
 
 **Copying the probe into another app:** take `VOLScrollViewWindowHook.{h,m}`, `ScrollStatusProbe.swift`, `GeometryChangeBatcher.swift`, `ScrollViewProbes.swift`, `ScrollViewSnapshot.swift`, `ViewHierarchyInspector.swift` and `RecordGeometry.swift`, provide `monotonicNowMs()`, call `ScrollViewProbes.shared.install()` once at startup under `#if DEBUG` (before the first scroll view mounts), and pass `setRecordSink` a closure that logs each record. After adding the files, run `pod install` so CocoaPods picks up the Objective-C sources.
 
+### Focus-Restore Lines
+
+With **Focus-Restore Placeholder (200ms)** on (Settings), every return to Groceries or Settings prints one line per step of the flow, and the native hook confirms when React Native actually posts the focus to UIKit.
+
+```text
+[VO 90000.0ms] focusRestore screen=groceries phase=waiting
+[VO 90016.4ms] focusRestore screen=groceries phase=placeholderMount trigger=tab cause=tabs/tabPress/(groceries) causeAge=18.4ms
+[VO 90200.3ms] focusRestore screen=groceries phase=timerFired
+[VO 90200.5ms] focusRestore screen=groceries phase=targetResolved tag=412
+[VO 90200.9ms] focusRestore screen=groceries phase=sendFocus
+[VO 90201.6ms] a11yEventPost tag=412 type=focus posts=LayoutChanged view=RCTViewComponentView id=item-row-milk label="Milk, 2 cartons" inWindow=true hidden=false vc=RNSScreen vcVisible=true scrollView=RCTEnhancedScrollView scrollViewId=groceries-flash-list scrollViewIdDepth=1
+[VO 90216.7ms] focusRestore screen=groceries phase=placeholderUnmount
+```
+
+These lines are illustrative, not a recorded result.
+
+| Line | Meaning |
+| --- | --- |
+| `phase=waiting` | The screen gained focus and asked for the placeholder. |
+| `phase=placeholderMount` | The empty-label placeholder is mounted. `trigger` is `tab` (last cause was a tab press), `stackReturn` (a stack `beforeRemove`, or `transitionStart` with `closing=true`) or `unknown` (no cause, or the cause is older than 1500 ms); `cause` is that navigator, event and route, and `causeAge` how long before the mount it happened. |
+| `phase=timerFired` / `targetResolved` / `sendFocus` | The 200 ms timer fired, the first row's ref resolved to a native tag (`tag=null`: no row, so no focus is sent), and `AccessibilityInfo.sendAccessibilityEvent(row, 'focus')` returned. |
+| `phase=placeholderUnmount` | The placeholder left the screen. |
+| `phase=cancelled` | The screen lost focus before the timer fired; no focus is sent. |
+| `a11yEventPost` | React Native posted the event on the main thread: `-[RCTMountingManager synchronouslyDispatchAccessbilityEventOnUIThread:eventType:]` (`RCTMountingManager.mm`, 0.86.3) calls `UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, view)` for `focus`. `tag` matches `targetResolved`; `view` is the view it passed (`view=nil` means no view had that tag, and UIKit got a nil argument); `scrollView`/`scrollViewId` name the nearest enclosing `UIScrollView` and its `testID`. |
+| `a11yEventHook … installed=<bool>` | Printed once when logging starts; `installed=false` means the method was not found and no `a11yEventPost` line will appear. |
+
 ### Interpreting Outcomes
 
 - **Reproduces on both FlashList and ScrollView:** Points to React Native `ScrollView` / Fabric (`RCTEnhancedScrollView`), `react-native-screens`, Expo Router, or iOS 27 UIKit rather than FlashList.

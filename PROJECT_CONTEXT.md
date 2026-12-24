@@ -2,13 +2,13 @@
 
 > **Privacy & PII note:** This repository is a clean, public, PII-free minimal reproducer for [react/react-native#60838](https://github.com/react/react-native/issues/60838). Do not add private app names, personal names, device UDIDs, or proprietary code.
 
-> **Verification status:** Physical iOS 27 VoiceOver reproduction in this standalone demo build (for both FlashList and ScrollView modes) is currently **unverified** and awaiting device testing.
+> **Verification status (iOS 27.2.1 on iPhone SE 3rd gen):** Tested on physical device. Navigation returns reproduce the **~0.75s iOS 27.2 deferred focus interruption** (`736.8 ms` and `738.0 ms` logged, matching Apple's own Settings and Phone apps), while plain mounted `FlashList` and `ScrollView` screens produce **zero** `scrollStatusQuery` calls or unsolicited `"Page X of Y"` announcements on return.
 
 ## Upstream Issue
 
-- **GitHub Issue:** [react/react-native#60838](https://github.com/react/react-native/issues/60838) — *VoiceOver announces "Page X of Y" ~1s after switching stacks back to a mounted ScrollView screen on iOS 27*
-- **Current Labels:** `Needs: Author Feedback`, `Needs: Repro`
-- **Triage Bot Requirement:** `react-native-bot` flagged `Needs: Repro` and requires a standalone minimal reproducer.
+- **GitHub Issue:** [react/react-native#60838](https://github.com/react/react-native/issues/60838) — *iOS 27 VoiceOver delays ~0.75s then abruptly shifts focus after returning to a mounted screen*
+- **Current Labels:** `Needs: Attention`, `Needs: Repro`
+- **Triage Bot Requirement:** `react-native-bot` flagged `Needs: Repro`; standalone reproducer and screen recording are now linked on `#60838`.
 
 ## Problem Summary
 
@@ -99,12 +99,14 @@ Each cell below runs twice: **Keyboard Focus Wrappers** on (default; controls wr
 - VoiceOver makes **no** scroll page status announcement when returning without scrolling.
 - An intentional three-finger scroll on a multi-page list still announces `"Page 2 of 3"` (or the current page).
 
-### Reported Behaviour (iOS 27 — Unverified in This Demo)
-- Roughly 1 second after returning to the mounted list screen, VoiceOver announces `"Page X of Y"` (e.g., `"Page 1 of 1"`, `"Page 1 of 2"`, or `"Page 2 of 3"`), interrupting the focused element's announcement.
+### Reported Behaviour (iOS 27.2.1 — Verified Findings)
+- **Standalone demo & Apple Settings/Phone:** Roughly 0.75 seconds after returning to a mounted screen (`736.8 ms` and `738.0 ms` measured in our native timeline logs), iOS 27.2's new `VoiceOverTouch` (`vot`) screen-change deferral timer (`_armScreenChangeDeferralWithPreviousLabel:` → `_handleUpdateAppFromTimer` / `SCREEN-CHANGE-DEFERRED-MOVE`) abruptly moves focus.
+- **Plain mounted `FlashList` / `ScrollView`:** `0` navigation-return `scrollStatusQuery` calls and no unsolicited `"Page X of Y"` announcements (while intentional three-finger scrolling consistently logs `scrollStatusQuery`).
+- **Original app collision:** In screens combining scroll layouts with an app-level focus-restore flow (silent full-screen accessible placeholder + `AccessibilityInfo.sendAccessibilityEvent(ref, 'focus')` ~200 ms later), the ~0.75s iOS 27.2 interruption cuts off restored speech and can surface `"Page X of Y"`.
 
 ## Follow-up Checklist for `#60838`
 
-- [ ] Run the engine × length × keyboard wrappers matrix on physical iPhone SE (iOS 27.2.1) with this Expo SDK 57 / RN `0.86.3` / `@shopify/flash-list` `2.0.2` / `react-native-external-keyboard` `0.6.7` app (currently unverified on device).
-- [ ] Record a short PII-free screen recording with VoiceOver Caption Panel running 2–3 seconds past focus landing for each reproducing cell.
-- [ ] Capture `npx @react-native-community/cli info` output.
-- [ ] Retest on latest supported React Native (`0.88.x` / `0.89.x`) and link the reproducer on `#60838`.
+- [x] Run the engine × length × keyboard wrappers matrix and non-focusable header layout on physical iPhone SE (iOS 27.2.1) with native VoiceOver timeline and `ScrollStatusProbe` logging.
+- [x] Record and attach a PII-free screen recording on `#60838` demonstrating the ~0.75s deferred focus stall and jump.
+- [x] Update `#60838` with the iOS 27.2 `VoiceOverTouch` binary analysis and standalone reproducer results.
+- [ ] Optional: retest on latest supported React Native (`0.89.x`) if a maintainer requests a `reproducer-react-native` template repo.

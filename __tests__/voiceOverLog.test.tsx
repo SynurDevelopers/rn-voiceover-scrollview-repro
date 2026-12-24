@@ -2,6 +2,7 @@ import { AccessibilityInfo } from 'react-native';
 import { renderHook } from '@testing-library/react-native';
 import type { FocusedElementDescription } from '../modules/voiceover-logger';
 import {
+  createFocusRestorePlaceholderLifecycleRef,
   createListEngineLifecycleRef,
   createStackTimelineListeners,
   createTabTimelineListeners,
@@ -190,6 +191,7 @@ describe('without the VoiceOverLogger native module (Jest, builds without the po
     expect(createTabTimelineListeners()).toBeUndefined();
     expect(createStackTimelineListeners('groceries-stack')).toBeUndefined();
     expect(createListEngineLifecycleRef('scrollview')).toBeUndefined();
+    expect(createFocusRestorePlaceholderLifecycleRef('groceries')).toBeUndefined();
   });
 
   it('prints nothing when the keyboard focus wrappers setting changes', () => {
@@ -288,6 +290,37 @@ describe('with the VoiceOverLogger native module present', () => {
     expect(consoleLogSpy.mock.calls).toEqual([
       ['[VO 500.0ms] listEngine flashlist mount'],
       ['[VO 500.0ms] listEngine flashlist unmount'],
+    ]);
+  });
+
+  it('logs a focus-restore placeholder mount with the latest navigation cause, then its unmount', () => {
+    const { timeline } = loadTimelineWithFakeNativeModule();
+    const tabListenersForRoute = timeline.createTabTimelineListeners();
+    tabListenersForRoute?.({ route: { name: '(groceries)' } }).tabPress?.({});
+    tabListenersForRoute?.({ route: { name: '(groceries)' } }).focus?.({});
+    consoleLogSpy.mockClear();
+
+    const unmountLogger = timeline.createFocusRestorePlaceholderLifecycleRef('groceries')?.({});
+    unmountLogger?.();
+
+    expect(consoleLogSpy.mock.calls).toEqual([
+      [
+        '[VO 500.0ms] focusRestore screen=groceries phase=placeholderMount trigger=tab ' +
+          'cause=tabs/tabPress/(groceries) causeAge=0.0ms',
+      ],
+      ['[VO 500.0ms] focusRestore screen=groceries phase=placeholderUnmount'],
+    ]);
+  });
+
+  it('logs focus-restore steps and an unresolved target on the native clock', () => {
+    const { timeline } = loadTimelineWithFakeNativeModule();
+
+    timeline.logFocusRestorePhase('settings', 'timerFired');
+    timeline.logFocusRestoreTargetResolved('settings', null);
+
+    expect(consoleLogSpy.mock.calls).toEqual([
+      ['[VO 500.0ms] focusRestore screen=settings phase=timerFired'],
+      ['[VO 500.0ms] focusRestore screen=settings phase=targetResolved tag=null'],
     ]);
   });
 
