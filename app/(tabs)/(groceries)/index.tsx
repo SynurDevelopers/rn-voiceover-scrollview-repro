@@ -1,9 +1,8 @@
-import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { FocusGroup, FocusablePressable } from '../../../src/components/focusable';
 import { GroceriesListHeader } from '../../../src/components/GroceriesListHeader';
 import { GroceryRow } from '../../../src/components/GroceryRow';
@@ -63,7 +62,6 @@ const getRowType = (row: GroceryListRow) => row.type;
 
 export default function GroceriesScreen() {
   const router = useRouter();
-  const insets = useContext(SafeAreaInsetsContext);
   const {
     state,
     sections,
@@ -177,11 +175,10 @@ export default function GroceriesScreen() {
   );
 
   const emptyElement = <GroceriesEmptyState />;
-  const topInset = nonFocusableHeader ? (insets?.top ?? 0) : 0;
 
   const staticHeaderElement = (
     <View
-      style={[styles.nonFocusableHeader, { paddingTop: topInset + spacing.xs }]}
+      style={styles.nonFocusableHeader}
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"

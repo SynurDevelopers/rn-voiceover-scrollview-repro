@@ -121,8 +121,9 @@ export default function ReproGuideScreen() {
             This demo leaves those defaults untouched to faithfully match real-world usage.
           </Text>
           <Text style={styles.statusNote}>
-            Physical iOS 27 VoiceOver reproduction in this demo build is currently unverified and
-            awaiting device testing.
+            Device status (iPhone SE 3rd gen, iOS 27.2.1): reproduces the ~0.75s iOS 27.2 deferred
+            focus jump (matching Apple Settings and Phone); plain mounted FlashList and ScrollView
+            screens log zero scrollStatusQuery calls and no unsolicited "Page X of Y" on return.
           </Text>
         </View>
 

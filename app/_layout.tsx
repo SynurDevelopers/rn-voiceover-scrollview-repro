@@ -32,10 +32,7 @@ export default function RootLayout() {
             >
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="index" options={{ headerShown: false }} />
-              <Stack.Screen
-                name="shopping-history"
-                options={{ title: 'Shopping History', headerBackTitle: 'Settings' }}
-              />
+              <Stack.Screen name="shopping-history" options={{ title: 'Shopping History' }} />
               <Stack.Screen name="receipt/[id]" options={{ title: 'Receipt' }} />
             </Stack>
           </GroceryProvider>

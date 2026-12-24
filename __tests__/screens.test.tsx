@@ -439,7 +439,7 @@ describe('PantryList screens', () => {
     expect(getByText(/ScrollView \+ Full/i)).toBeTruthy();
     expect(getByText(/ScrollView \+ Short/i)).toBeTruthy();
     expect(getAllByText(/maintainVisibleContentPosition/i).length).toBeGreaterThanOrEqual(1);
-    expect(getByText(/unverified/i)).toBeTruthy();
+    expect(getByText(/~0\.75s iOS 27\.2 deferred/i)).toBeTruthy();
 
     await fireEvent.press(getByTestId('link-environment'));
     expect(mockPush).toHaveBeenCalledWith('/(tabs)/(settings)/environment');

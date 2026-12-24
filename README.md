@@ -1,19 +1,20 @@
-# PantryList — VoiceOver "Page X of Y" ScrollView / FlashList Reproducer
+# PantryList — iOS 27 VoiceOver Focus-Deferral & ScrollView / FlashList Reproducer
 
-Minimal Expo SDK 57 / React Native `0.86.3` demo app created to isolate and reproduce [react/react-native#60838](https://github.com/react/react-native/issues/60838): VoiceOver announcing `"Page X of Y"` (such as `"Page 1 of 1"`, `"Page 1 of 2"`, or `"Page 2 of 3"`) roughly 1 second after switching navigation stacks back to an already-mounted scrollable list screen on iOS 27.
+Minimal Expo SDK 57 / React Native `0.86.3` demo app created to isolate and reproduce [react/react-native#60838](https://github.com/react/react-native/issues/60838): on iOS 27.2.1, VoiceOver pauses ~0.75 seconds after returning to an already-mounted screen and then abruptly shifts focus (interrupting speech, and in scroll/focus-restore setups surfacing `"Page X of Y"`).
 
 See [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) for full issue context and [DESIGN_NOTES.md](./DESIGN_NOTES.md) for the light UI direction.
 
-> **Verification status:** Physical iOS 27 VoiceOver reproduction in this standalone demo build (every engine, length and keyboard-wrapper combination) is currently **unverified** and awaiting device testing.
+> **Verification status (iOS 27.2.1 on iPhone SE 3rd gen):** Tested on a physical device (screen recording attached on [#60838](https://github.com/react/react-native/issues/60838)). Returning to a mounted screen reproduces the **~0.75 s iOS 27.2 VoiceOver focus stall and jump** (`736.8 ms` and `738.0 ms` in native timeline logs, matching Apple's built-in Settings and Phone apps). Plain mounted `FlashList` and `ScrollView` screens log **zero** `scrollStatusQuery` calls and emit no unsolicited `"Page X of Y"` on return (while intentional three-finger scrolls consistently log `scrollStatusQuery`). Isolated on-device testing of the new 200 ms focus-restore placeholder flow has not yet been completed.
 
 ## Stack
 
-- **Expo SDK:** `~57.0.31` (Expo Router `~57.0.32`, `expo-dev-client`)
-- **React Native:** `0.86.3` (New Architecture / Fabric)
-- **List Engine Toggle:** `@shopify/flash-list` `2.0.2` (default on Groceries) and plain React Native `ScrollView`, mounting strictly one vertical scroll container at a time
+- **Expo SDK:** `57.0.31` (Expo Router `~57.0.32`, `expo-dev-client`)
+- **React Native:** `0.86.3` (New Architecture, Fabric)
+- **List Engine Toggle:** `@shopify/flash-list` `2.0.2` (default on Groceries and Shopping History) and plain React Native `ScrollView`, mounting strictly one vertical scroll container at a time
 - The root native stack hosts the tabs, Shopping History and Receipt. Both full-screen routes sit above the tab navigator. The Expo Router JS tabs (`lazy: false`) keep two independent stacks mounted in memory.
   - **Groceries Stack (`(groceries)`):** Grocery List (`FlashList` default / `ScrollView` toggle) -> Item Details (`ScrollView`, `item/[id]`, titled with the item name) -> Shopping Notes (`ScrollView`, `item/[id]/notes`)
   - **Settings Stack (`(settings)`):** Settings (`ScrollView`) -> VoiceOver Repro Guide (`ScrollView`, `repro-guide`) -> Pinned Environment (`ScrollView`, `environment`)
+  - **Full-screen Root Stack routes:** Shopping History (`FlashList` default / `ScrollView` following `listEngine`, reachable from both Settings and the Groceries footer) -> Receipt (`ScrollView`, `receipt/[id]`)
 - **`react-native-screens`:** `~4.26.0`
 - **`react-native-keyboard-controller`:** `1.22.0` (`KeyboardProvider` at root)
 - **`react-native-external-keyboard`:** `0.6.7` (hardware keyboard focus; on by default, switchable in Settings, see [Keyboard Focus Wrappers](#keyboard-focus-wrappers))
@@ -35,28 +36,35 @@ npx expo start --dev-client
 
 ## Isolation Matrix (#60838): engine × length × keyboard wrappers
 
-Three switches cover all eight combinations in one build:
+The core 8-cell matrix uses three switches:
 
-- **List engine** (`FlashList` / `ScrollView`) and **List length** (`Full (18)` / `Short (4)`) on the **Groceries** tab.
-- **Keyboard Focus Wrappers** (on / off) under **Settings → List Preferences**. The Groceries header shows the current value (`Keyboard focus wrappers: On`).
+- **List engine** (`FlashList` / `ScrollView`) and **List length** (`Full (18)` / `Short (4)`) on the **Groceries** tab (located in the list footer when **Non-Focusable Header** is on, or in the list header when it is off).
+- **Keyboard Focus Wrappers** (on / off) under **Settings → List Preferences**.
+
+Two additional layout/focus switches in **Settings → List Preferences** both default to **on** so the default launch mirrors the original app's screen-return setup. Turn both **off** to run the baseline 8-cell matrix with native navigation headers and no synthetic focus-restore event:
+
+- **Non-Focusable Header (List First)** *(default: on)* — hides the native navigation bar on Groceries and Settings (`headerShown: false`), marks the visual screen title and section headers `accessibilityElementsHidden`, and moves the Groceries controls to `ListFooterComponent` so Row #1 inside the vertical list is the first VoiceOver-focusable element.
+- **Focus-Restore Placeholder (200ms)** *(default: on)* — on screen focus (initial mount, tab switch, or stack return), mounts a full-screen silent `accessible` placeholder sibling for 200 ms, then unmounts it and calls `AccessibilityInfo.sendAccessibilityEvent(target, 'focus')` targeting the first list row / section heading (see [Focus-Restore Lines](#focus-restore-lines)).
+
+### Recorded iOS 27.2.1 Matrix Results (iPhone SE 3rd gen, build `24B156`)
 
 | Engine + length | Scroll container | Content height | Wrappers **On** *(default)* | Wrappers **Off** |
 | --- | --- | --- | --- | --- |
-| **FlashList + Full (18)** *(default)* | `@shopify/flash-list` `2.0.2` | Multi-page scrollable | not yet tested | not yet tested |
-| **FlashList + Short (4)** | `@shopify/flash-list` `2.0.2` | Single-page non-scrollable | not yet tested | not yet tested |
-| **ScrollView + Full (18)** | React Native `ScrollView` | Multi-page scrollable | not yet tested | not yet tested |
-| **ScrollView + Short (4)** | React Native `ScrollView` | Single-page non-scrollable | not yet tested | not yet tested |
+| **FlashList + Full (18)** *(default)* | `@shopify/flash-list` `2.0.2` | Multi-page scrollable | ~0.75 s focus stall on return; `0` nav-return `scrollStatusQuery`; no `"Page X of Y"` | ~0.75 s focus stall on return; `0` nav-return `scrollStatusQuery`; no `"Page X of Y"` |
+| **FlashList + Short (4)** | `@shopify/flash-list` `2.0.2` | Single-page non-scrollable | `0` nav-return `scrollStatusQuery`; no `"Page 1 of 1"` | not yet tested |
+| **ScrollView + Full (18)** | React Native `ScrollView` | Multi-page scrollable | ~0.75 s focus stall on return; `0` nav-return `scrollStatusQuery`; no `"Page X of Y"` | not yet tested |
+| **ScrollView + Short (4)** | React Native `ScrollView` | Single-page non-scrollable | `0` nav-return `scrollStatusQuery`; no `"Page 1 of 1"` | not yet tested |
 
-Replace each `not yet tested` with what VoiceOver did (for example "Page 1 of 1 after ~1 s" or "stale back button, `kbWrapper=none`") once a device run has been done.
+Intentional three-finger VoiceOver scrolling on **Full (18)** logged `scrollStatusQuery` and spoke `"Page 2 of 3"` / `"Page 3 of 3"` in both engines, confirming the probe catches UIKit's scroll-status path.
 
 ### Steps to Test
 
 1. Install and launch the dev client on a physical iPhone SE (3rd generation) running **iOS 27.2.1**.
 2. Turn on **VoiceOver** in iOS Settings → Accessibility → VoiceOver (optionally enable **Caption Panel**).
-3. In **Settings**, set **Keyboard Focus Wrappers** on or off. On the **Groceries** tab (Stack A), pick an engine (**FlashList** or **ScrollView**) and a length (**Full (18)** or **Short (4)**).
+3. In **Settings → List Preferences**, choose **Keyboard Focus Wrappers** (on or off), and set **Non-Focusable Header (List First)** and **Focus-Restore Placeholder (200ms)** to **off** for baseline cells or **on** to test the list-first / focus-restore variants. On **Groceries**, pick an engine (**FlashList** or **ScrollView**) and a length (**Full (18)** or **Short (4)**).
 4. Tap the **Settings** tab (Stack B) while the Groceries stack stays mounted in memory. Optionally push **VoiceOver Repro Guide** and pop back.
 5. Tap the **Groceries** tab (Stack A) to return **without scrolling**.
-6. Wait **1–2 seconds** after VoiceOver focus lands on the screen and record whether `"Page X of Y"` is announced, and whether VoiceOver reads an element from the screen you left (such as `"Settings, Back"`). Repeat for all eight cells.
+6. Wait **1–2 seconds** after VoiceOver focus lands on the screen and record whether VoiceOver stalls ~0.75 s and jumps focus, reads a departed element (such as `"Settings, Back"`), or announces `"Page X of Y"`.
 
 ### Deep Navigation Paths
 
@@ -68,12 +76,12 @@ Each stack is three levels deep, and every level has its own header title, so ea
 
 ### Leave the tabs and return
 
-1. With VoiceOver enabled, scroll down in **Settings** and open **Shopping History** under **Purchases**. The tab bar disappears.
+1. With VoiceOver enabled, open **Shopping History** either from **Settings → Purchases** or from **Open Shopping History (Full-Screen Stack)** in the **Groceries** controls. The tab bar disappears.
 2. Scroll to the bottom and open **Market Square, 1 December**. The receipt has 14 lines. For a short receipt, try **Corner Bakery, 3 December**.
-3. Use the native Back button to return to History. Leave the phone untouched for 10 seconds. Repeat Back and the pause to return to Settings. The tab bar should reappear only on Settings.
-4. Compare the recording with `nav root-stack` transitions, focus events and any `scrollStatusQuery` or `scrollGeometry` events for `receipt-scroll-view`, `shopping-history-scroll-view` and `settings-scroll-view`. Record the two returns separately.
+3. Use the native Back button to return to History. Leave the phone untouched for 5–10 seconds. Repeat Back and the pause to return to the tabs.
+4. Compare the recording with `nav root-stack` transitions, focus events, and any `scrollStatusQuery` or `scrollGeometry` events for `receipt-scroll-view`, `shopping-history-flash-list` (in FlashList mode) or `shopping-history-scroll-view` (in ScrollView mode), and the returning tab's scroll view.
 
-These routes use plain React Native scroll views with fixed sample purchases. The Groceries engine and length settings only affect the live grocery list.
+**Shopping History** follows the active **List engine** setting (`FlashList` by default, `ScrollView` when switched), while **Receipt** always uses a plain `ScrollView`. The **List length** setting only affects the live grocery list.
 
 ## Keyboard Focus Wrappers
 
@@ -97,7 +105,7 @@ The **Keyboard Focus Wrappers** switch (Settings → List Preferences) defaults 
 
 Development builds log what VoiceOver focuses and announces, and when, next to the navigation events that cause it. Nothing is drawn on screen, because anything visible would itself be read by VoiceOver. Release builds and Jest log nothing.
 
-- **Where:** the Metro console (`npx expo start --dev-client`), and Console.app with the phone selected, filtered by subsystem `dev.synur.voiceoverscrollviewrepro` and category `VoiceOver` (native records only, as JSON, so they show up without Metro).
+- **Where:** the Metro console (`npx expo start --dev-client`), and Console.app with the phone selected, filtered by your app's bundle identifier subsystem and category `VoiceOver` (native records only, as JSON, so they show up without Metro).
 - **Source:** a local Expo module in [`modules/voiceover-logger`](./modules/voiceover-logger) observes `UIAccessibility.elementFocusedNotification`, `announcementDidFinishNotification` and `voiceOverStatusDidChangeNotification`, and probes every React Native scroll view (see [Scroll Status Probe](#scroll-status-probe)). [`src/debug/voiceOverLog.ts`](./src/debug/voiceOverLog.ts) formats them and adds tab, stack, list-engine and keyboard-wrapper setting events.
 - **Clock:** every line starts with `[VO <ms>]` from one monotonic clock (`CACurrentMediaTime`), so native and JavaScript lines can be compared directly.
 
@@ -137,7 +145,7 @@ How it attaches (development builds only, like the rest of the logger):
 - [`VOLScrollViewWindowHook.m`](./modules/voiceover-logger/ios/VOLScrollViewWindowHook.m) hooks `-didMoveToWindow` on `RCTEnhancedScrollView` (the `UIScrollView` inside every Fabric `ScrollView`, and so inside FlashList). It looks the class up by name and imports no React Native header. The original `didMoveToWindow` always runs first.
 - The first time a scroll view enters a window, [`ScrollStatusProbe.swift`](./modules/voiceover-logger/ios/ScrollStatusProbe.swift) is attached to it and lives as long as the scroll view. The probe becomes the scroll view's `delegate`, but only if nothing else already is. `RCTEnhancedScrollView`'s `setDelegate:` also adds it to `delegateSplitter`, so React Native's own scroll delegates keep working.
 - Why `delegate` and not just `delegateSplitter addDelegate:`: UIKit reads the scroll status delegate through `-delegate`, and `RCTEnhancedScrollView` answers that with its public delegate only, which React Native leaves `nil`. A delegate added only to the splitter is never asked.
-- The probe answers `nil`, and UIKit then speaks its default `"Page X of Y"`, as it does with no delegate. Evidence: in the iOS 26.4 simulator runtime, `-[UIScrollViewAccessibility _accessibilityScrollStatus]` uses the delegate's string only when its `length` is non-zero, and otherwise computes the page. **This has not been checked on iOS 27.** Do one A/B run with the probe and one without on the device, and if the wording or timing differs, report it rather than trusting the probe.
+- The probe answers `nil`, and UIKit then speaks its default `"Page X of Y"`, as it does with no delegate. Both iOS 26.4 and iOS 27.2 `UIKit.axbundle` (`-[UIScrollViewAccessibility _accessibilityScrollStatus]`) fall back to UIKit's default page summary when the delegate returns `nil` or an empty string. To run an A/B control without the probe, comment out `ScrollViewProbes.shared.install()` in `modules/voiceover-logger/ios/VoiceOverLoggerModule.swift` (or build without `modules/voiceover-logger`) and compare.
 - The probe answers no other delegate method.
 
 Lines it adds:
@@ -223,13 +231,13 @@ Keyboard wrappers, for stale focus (VoiceOver reading an element of the screen y
 
 - **Stale focus only with wrappers on:** points at `react-native-external-keyboard` `0.6.7`. Check `kbWrapper` on the stale focus line: a `RNCEKV…` class names the library view VoiceOver focused, and `kbWrapper=none` points at the library's effect on surrounding views (such as the focus group around the scroll container).
 - **Stale focus with wrappers both on and off:** points at the screens (`react-native-screens`, Expo Router) or iOS 27 UIKit, not the library's views. The library's always-on swizzles (see [Keyboard Focus Wrappers](#keyboard-focus-wrappers)) are the one part this toggle cannot rule out.
-- **Stale focus with neither:** the owner's app differs from this demo in some other way; add the next difference as a new switch.
+- **Stale focus with neither:** the original app differs from this demo in some other way; add the next difference as a new switch.
 
 ### Known Engine Default Differences
 
-Both containers share identical `contentInsetAdjustmentBehavior="automatic"`, `keyboardShouldPersistTaps="handled"`, `style`, and `contentContainerStyle` props. However, `@shopify/flash-list@2.0.2` enables `maintainVisibleContentPosition` (`minIndexForVisible: 0`) by default on vertical lists and mounts an invisible `<ScrollAnchor>` (`position: "absolute", height: 0, top: 1000000`) inside its internal `Animated.ScrollView` (`CompatScrollView`). Those defaults are intentionally left untouched so FlashList mode faithfully reflects real-world behavior.
+Both containers share identical `contentInsetAdjustmentBehavior="automatic"`, `keyboardShouldPersistTaps="handled"`, `style`, and `contentContainerStyle` props (note FlashList applies `style` to its outer non-collapsable `View` wrapper rather than directly to the internal `ScrollView`). `@shopify/flash-list@2.0.2` enables `maintainVisibleContentPosition` (`minIndexForVisible: 0`) by default on vertical lists and mounts an invisible `<ScrollAnchor>` (`position: "absolute", height: 0, top: 1000000`) inside its internal `Animated.ScrollView` (`CompatScrollView`). Those defaults are intentionally left untouched so FlashList mode faithfully reflects real-world behavior.
 
-### Expected vs. Reported Behavior (Upstream #60838)
+### Expected vs. Observed Behavior (Upstream #60838)
 
-- **Expected:** No scroll status announcement when switching back without scrolling; three-finger scrolling on **Full (18)** still announces `"Page X of Y"`.
-- **Reported on iOS 27 (unverified in this demo):** VoiceOver announces `"Page X of Y"` (e.g., `"Page 1 of 1"`, `"Page 1 of 2"`, or `"Page 2 of 3"`) ~1 second after focus lands, interrupting the focused item's announcement.
+- **Expected:** Prompt VoiceOver focus movement on screen return with no ~0.75 s stall or sudden focus jump; three-finger scrolling on **Full (18)** announces `"Page X of Y"`.
+- **Observed on iOS 27.2.1:** Both this demo (`736.8 ms` and `738.0 ms` in native logs) and Apple's built-in Settings and Phone apps pause ~0.75 s after returning to a mounted screen and then abruptly shift focus. Plain mounted `FlashList` and `ScrollView` screens in this demo log zero `scrollStatusQuery` calls and no unsolicited `"Page X of Y"` on return; in the original app, `"Page X of Y"` occurred when that ~0.75 s iOS 27.2 deferral collided with the screen's scroll layout and 200 ms focus-restore sequence.

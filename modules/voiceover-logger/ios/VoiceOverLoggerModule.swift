@@ -138,8 +138,10 @@ public final class VoiceOverLoggerModule: Module {
   }
 
   private static func jsonLine(_ record: [String: Any?]) -> String {
+    let compatible = jsonCompatible(record)
     guard
-      let data = try? JSONSerialization.data(withJSONObject: jsonCompatible(record), options: [.sortedKeys]),
+      JSONSerialization.isValidJSONObject(compatible),
+      let data = try? JSONSerialization.data(withJSONObject: compatible, options: [.sortedKeys]),
       let line = String(data: data, encoding: .utf8)
     else {
       return String(describing: record)

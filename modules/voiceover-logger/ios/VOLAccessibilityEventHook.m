@@ -32,7 +32,7 @@ static void hookDispatch(Class mountingManagerClass, SEL selector, VOLAccessibil
   IMP originalImplementation = method_getImplementation(resolvedMethod);
   IMP hookImplementation = imp_implementationWithBlock(^(id mountingManager, NSInteger reactTag, NSString *eventType) {
     ((void (*)(id, SEL, NSInteger, NSString *))originalImplementation)(mountingManager, selector, reactTag, eventType);
-    handler(reactTag, eventType, componentViewForTag(mountingManager, reactTag));
+    handler(reactTag, eventType ?: @"", componentViewForTag(mountingManager, reactTag));
   });
   BOOL wasMethodInherited = class_addMethod(
       mountingManagerClass, selector, hookImplementation, method_getTypeEncoding(resolvedMethod));

@@ -343,4 +343,21 @@ describe('with the VoiceOverLogger native module present', () => {
     expect(removeNativeSubscription).toHaveBeenCalledTimes(1);
     expect(removeScreenReaderSubscription).toHaveBeenCalledTimes(1);
   });
+
+  it('is a complete no-op when __DEV__ is false even when the native module is present', () => {
+    const globalWithDev = globalThis as unknown as { __DEV__: boolean };
+    const previousDev = globalWithDev.__DEV__;
+    globalWithDev.__DEV__ = false;
+    try {
+      const { timeline } = loadTimelineWithFakeNativeModule();
+      expect(timeline.createTabTimelineListeners()).toBeUndefined();
+      expect(timeline.createStackTimelineListeners('root-stack')).toBeUndefined();
+      expect(timeline.createListEngineLifecycleRef('flashlist')).toBeUndefined();
+      timeline.logKeyboardFocusWrappersSetting(false);
+      timeline.logFocusRestorePhase('groceries', 'waiting');
+      expect(consoleLogSpy).not.toHaveBeenCalled();
+    } finally {
+      globalWithDev.__DEV__ = previousDev;
+    }
+  });
 });

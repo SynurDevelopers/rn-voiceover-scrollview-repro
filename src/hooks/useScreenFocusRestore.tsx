@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { useNavigation } from 'expo-router';
 import {
@@ -36,8 +36,12 @@ export function useScreenFocusRestore({
 }: ScreenFocusRestoreOptions): { isWaiting: boolean } {
   const navigation = useNavigation();
   const [isWaiting, setIsWaiting] = useState(false);
+  const hasEvaluatedInitialMountRef = useRef(false);
 
   useEffect(() => {
+    const isInitialMount = !hasEvaluatedInitialMountRef.current;
+    hasEvaluatedInitialMountRef.current = true;
+
     if (!enabled || typeof navigation?.addListener !== 'function') {
       setIsWaiting(false);
       return undefined;
@@ -87,7 +91,12 @@ export function useScreenFocusRestore({
     };
 
     if (typeof navigation.isFocused === 'function' && navigation.isFocused()) {
-      startRestore();
+      if (isInitialMount) {
+        startRestore();
+      } else {
+        // Already focused (e.g. user toggled the switch on Settings): keep focus on the control.
+        isFocused = true;
+      }
     }
 
     const unsubscribeFocus = navigation.addListener('focus', startRestore);

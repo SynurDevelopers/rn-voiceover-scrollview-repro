@@ -1,6 +1,7 @@
 import {
   FOCUS_RESTORE_CAUSE_WINDOW_MS,
   isFocusRestoreCause,
+  shouldRecordNavigationCause,
   type NavigationCause,
 } from '../src/debug/focusRestoreTimeline';
 import { formatVoiceOverRecord, type VoiceOverTimelineRecord } from '../src/debug/voiceOverLog';
@@ -117,5 +118,27 @@ describe('isFocusRestoreCause', () => {
     [['settings-stack', 'focus', null], false],
   ])('treats %o as a cause: %s', (navigationEvent, isCause) => {
     expect(isFocusRestoreCause(...navigationEvent)).toBe(isCause);
+  });
+});
+
+describe('shouldRecordNavigationCause', () => {
+  it('records tabs/focus as a fallback tab cause when no recent cause exists (JumpToTabButton)', () => {
+    expect(shouldRecordNavigationCause(null, 'tabs', 'focus', null, 2000)).toBe(true);
+    expect(
+      shouldRecordNavigationCause(
+        TAB_PRESS_CAUSE,
+        'tabs',
+        'focus',
+        null,
+        TAB_PRESS_CAUSE.timestampMs + FOCUS_RESTORE_CAUSE_WINDOW_MS + 1
+      )
+    ).toBe(true);
+  });
+
+  it('preserves a fresh tabPress or stackReturn cause when tabs/focus follows right after', () => {
+    expect(shouldRecordNavigationCause(TAB_PRESS_CAUSE, 'tabs', 'focus', null, 1020)).toBe(false);
+    expect(shouldRecordNavigationCause(ROOT_STACK_POP_CAUSE, 'tabs', 'focus', null, 1020)).toBe(
+      false
+    );
   });
 });

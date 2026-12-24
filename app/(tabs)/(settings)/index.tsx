@@ -1,7 +1,6 @@
-import React, { useContext, useRef } from 'react';
+import React, { useRef } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { FocusGroup } from '../../../src/components/focusable';
 import { SettingRow } from '../../../src/components/SettingRow';
 import {
@@ -13,7 +12,6 @@ import { colors, radii, spacing } from '../../../src/theme/tokens';
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const insets = useContext(SafeAreaInsetsContext);
   const {
     state,
     counts,
@@ -26,7 +24,6 @@ export default function SettingsScreen() {
     resetDemoData,
   } = useGroceries();
   const { nonFocusableHeader, focusRestore } = state.settings;
-  const topInset = nonFocusableHeader ? (insets?.top ?? 0) : 0;
   const firstTargetRef = useRef<Text | null>(null);
   const { isWaiting: isFocusRestoreWaiting } = useScreenFocusRestore({
     screenId: 'settings',
@@ -56,7 +53,7 @@ export default function SettingsScreen() {
       >
         {nonFocusableHeader ? (
           <View
-            style={[styles.nonFocusableHeader, { paddingTop: topInset }]}
+            style={styles.nonFocusableHeader}
             accessible={false}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"

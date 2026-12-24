@@ -33,14 +33,15 @@ This demo intentionally mirrors the exact stack where the symptom was observed s
 | Xcode | 27.2 |
 | React Native | `0.86.3` |
 | Architecture | New Architecture (Fabric) — Old Architecture not tested |
-| Expo | `~57.0.31` (Expo Router, dev client build) |
-| `@shopify/flash-list` | `2.0.2` (default on Groceries; toggleable to `ScrollView`) |
+| Expo | `57.0.31` (Expo Router `~57.0.32`, dev client build) |
+| `@shopify/flash-list` | `2.0.2` (default on Groceries and Shopping History; toggleable to `ScrollView`) |
 | `react-native-screens` | `~4.26.0` |
 | `react-native-keyboard-controller` | `1.22.0` |
+| `react-native-external-keyboard` | `0.6.7` (toggleable in Settings) |
 
-## Technical Notes & Council Findings (What We Know vs. Don't Know)
+## Technical Notes & Investigation Findings
 
-Distilled from our investigation thread and the 3-provider issue review (Claude, Grok, Gemini):
+Distilled from device testing, native VoiceOver timeline logs, and independent iOS 27.2 vs. iOS 26.4.1 `VoiceOverTouch` (`vot`) / `UIKit.axbundle` binary observations (summarized on [#60838](https://github.com/react/react-native/issues/60838)):
 
 1. **UIKit wording source:** `"Page X of Y"` matches UIKit's default VoiceOver scroll status wording for `UIScrollView`, documented in Apple's [`accessibilityScrollStatus(for:)`](https://developer.apple.com/documentation/uikit/uiscrollviewaccessibilitydelegate/accessibilityscrollstatus(for:)).
 2. **Fabric native surface (for context, not confirmed as root cause):** In Fabric, React Native's `ScrollView` is backed by `RCTEnhancedScrollView` (`packages/react-native/React/Fabric/Mounting/ComponentViews/ScrollView/RCTEnhancedScrollView.mm`), which installs an internal delegate splitter (`_delegateSplitter`) as `UIScrollView`'s delegate while returning `_publicDelegate` (`nil` by default) from its public `delegate` getter. Neither `RCTScrollViewComponentView` nor the delegates registered on `_delegateSplitter` currently adopt `UIScrollViewAccessibilityDelegate`.
@@ -59,17 +60,22 @@ Distilled from our investigation thread and the 3-provider issue review (Claude,
 To keep the reproducer minimal yet realistic and easy to test on a physical iPhone SE running iOS 27:
 
 - **App theme:** Minimal **Grocery List** app with realistic demo data and a lightweight **Settings** screen.
-- **Navigation topology:** Expo Router JS `<Tabs>` hosting **two independent nested `<Stack>` navigators** kept mounted in memory:
+- **Navigation topology:** Root native `<Stack>` hosting Expo Router JS `<Tabs>` (`lazy: false`, keeping two independent three-level `<Stack>` navigators mounted in memory) plus two full-screen routes above the tabs:
   1. **Groceries Stack (`(groceries)`):**
-     - `index` — Grocery List with a live **Engine** toggle (`FlashList` default / `ScrollView`, mounting strictly one vertical scroll container at a time) and **Length** toggle (**Full (18)** multi-page scrollable vs. **Short (4)** single-page non-scrollable), forming the engine × length part of the isolation matrix.
-     - `item/[id]` — Pushed Item Detail screen (inside a `<ScrollView>`) to allow testing same-stack push/pop vs. cross-stack tab switching.
+     - `index` — Grocery List with a live **Engine** toggle (`FlashList` default / `ScrollView`, mounting strictly one vertical scroll container at a time), **Length** toggle (**Full (18)** vs. **Short (4)**), and a button to push **Shopping History** above the tabs.
+     - `item/[id]` — Pushed Item Detail screen (`ScrollView`, titled with the item name).
+     - `item/[id]/notes` — Pushed Shopping Notes screen (`ScrollView`) with a **Jump to Settings tab** button.
   2. **Settings Stack (`(settings)`):**
-     - `index` — Lightweight Settings screen inside a `<ScrollView>` (Show Checked Items, Group by Aisle, Short List Mode, Keyboard Focus Wrappers, Reset Demo Data).
-     - `repro-guide` — Pushed screen inside the Settings stack with the step-by-step VoiceOver test protocol, engine × length × keyboard wrappers matrix + outcome interpretation, and live environment readout including `@shopify/flash-list` version.
+     - `index` — Settings screen (`ScrollView`) with six List Preferences switches (**Show Checked Items**, **Group by Aisle**, **Short List Mode**, **Keyboard Focus Wrappers**, **Non-Focusable Header (List First)**, and **Focus-Restore Placeholder (200ms)**), **Shopping History** link, **VoiceOver Repro Guide** link, and **Reset Demo Groceries**.
+     - `repro-guide` — Pushed protocol, isolation matrix, and verified iOS 27.2.1 device status (`ScrollView`).
+     - `environment` — Pushed Pinned Environment screen (`ScrollView`) with a **Jump to Groceries tab** button.
+  3. **Full-Screen Root Stack Routes (above `(tabs)`):**
+     - `shopping-history` — Full-screen Shopping History list (`FlashList` in FlashList mode, `ScrollView` in ScrollView mode).
+     - `receipt/[id]` — Full-screen Receipt detail (`ScrollView`).
 
 ## Isolation Matrix & Outcome Interpretation
 
-Each cell below runs twice: **Keyboard Focus Wrappers** on (default; controls wrapped in `react-native-external-keyboard` `0.6.7`, as in the owner's app) and off (plain `Pressable` / `TextInput`). See README → Keyboard Focus Wrappers.
+Each cell below runs twice: **Keyboard Focus Wrappers** on (default; controls wrapped in `react-native-external-keyboard` `0.6.7`, as in the original app) and off (plain `Pressable` / `TextInput`). See README → Keyboard Focus Wrappers for the **Non-Focusable Header (List First)** and **Focus-Restore Placeholder (200ms)** defaults and recorded iOS 27.2.1 results.
 
 | Cell | Container | Content Height |
 | --- | --- | --- |
@@ -100,7 +106,7 @@ Each cell below runs twice: **Keyboard Focus Wrappers** on (default; controls wr
 - An intentional three-finger scroll on a multi-page list still announces `"Page 2 of 3"` (or the current page).
 
 ### Reported Behaviour (iOS 27.2.1 — Verified Findings)
-- **Standalone demo & Apple Settings/Phone:** Roughly 0.75 seconds after returning to a mounted screen (`736.8 ms` and `738.0 ms` measured in our native timeline logs), iOS 27.2's new `VoiceOverTouch` (`vot`) screen-change deferral timer (`_armScreenChangeDeferralWithPreviousLabel:` → `_handleUpdateAppFromTimer` / `SCREEN-CHANGE-DEFERRED-MOVE`) abruptly moves focus.
+- **Standalone demo & Apple Settings/Phone:** Roughly 0.75 seconds after returning to a mounted screen (`736.8 ms` and `738.0 ms` measured in native timeline logs; screen recording attached on [#60838](https://github.com/react/react-native/issues/60838)), VoiceOver abruptly shifts focus. Independent binary observation of iOS 27.2 vs. iOS 26.4.1 `VoiceOverTouch` (`vot`) correlates this timing with a new `0.75s` screen-change deferral timer (`_armScreenChangeDeferralWithPreviousLabel:` → `_handleUpdateAppFromTimer` / `SCREEN-CHANGE-DEFERRED-MOVE`).
 - **Plain mounted `FlashList` / `ScrollView`:** `0` navigation-return `scrollStatusQuery` calls and no unsolicited `"Page X of Y"` announcements (while intentional three-finger scrolling consistently logs `scrollStatusQuery`).
 - **Original app collision:** In screens combining scroll layouts with an app-level focus-restore flow (silent full-screen accessible placeholder + `AccessibilityInfo.sendAccessibilityEvent(ref, 'focus')` ~200 ms later), the ~0.75s iOS 27.2 interruption cuts off restored speech and can surface `"Page X of Y"`.
 

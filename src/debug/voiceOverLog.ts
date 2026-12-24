@@ -13,7 +13,7 @@ import { DEFAULT_KEYBOARD_FOCUS_WRAPPERS, type ListEngine } from '../state/groce
 import { describeAccessibilityEventPostRecord } from './accessibilityEventPostFormat';
 import {
   describeFocusRestoreRecord,
-  isFocusRestoreCause,
+  shouldRecordNavigationCause,
   type FocusRestoreRecord,
   type FocusRestoreStepPhase,
   type NavigationCause,
@@ -218,7 +218,7 @@ function createNavigationTimelineListeners<EventName extends string>(
         (event: { data?: unknown }) => {
           const timestampMs = logger.nowMs();
           const isClosing = readClosingFlag(event.data);
-          if (isFocusRestoreCause(navigator, eventName, isClosing)) {
+          if (shouldRecordNavigationCause(latestNavigationCause, navigator, eventName, isClosing, timestampMs)) {
             latestNavigationCause = { navigator, eventName, routeName: route.name, timestampMs };
           }
           printRecord(logger, {

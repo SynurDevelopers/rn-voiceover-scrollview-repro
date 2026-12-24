@@ -172,4 +172,29 @@ describe('useScreenFocusRestore', () => {
     ]);
     expect(sendSpy).not.toHaveBeenCalled();
   });
+
+  it('does not steal focus when enabled flips from false to true while already focused', async () => {
+    const sendSpy = jest
+      .spyOn(AccessibilityInfo, 'sendAccessibilityEvent')
+      .mockImplementation(() => {});
+
+    const { rerender, queryByTestId } = await render(<Harness enabled={false} />);
+    await rerender(<Harness enabled />);
+
+    expect(queryByTestId('demo-focus-restore-placeholder')).toBeNull();
+    await act(async () => {
+      jest.advanceTimersByTime(FOCUS_RESTORE_DELAY_MS);
+    });
+    expect(sendSpy).not.toHaveBeenCalled();
+
+    // Still runs on the next blur -> focus navigation return
+    await act(async () => {
+      emitNavEvent('blur');
+      emitNavEvent('focus');
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(FOCUS_RESTORE_DELAY_MS);
+    });
+    expect(sendSpy).toHaveBeenCalledTimes(1);
+  });
 });

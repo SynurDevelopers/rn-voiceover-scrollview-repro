@@ -15,6 +15,7 @@ static void hookDidMoveToWindow(Class hookedClass, VOLScrollViewWindowChangeHand
 {
   SEL selector = @selector(didMoveToWindow);
   Method resolvedMethod = class_getInstanceMethod(hookedClass, selector);
+  IMP previousImplementation = method_getImplementation(resolvedMethod);
   __block IMP ownImplementation = NULL;
   IMP hookImplementation = imp_implementationWithBlock(^(UIScrollView *scrollView) {
     if (ownImplementation != NULL) {
@@ -27,7 +28,8 @@ static void hookDidMoveToWindow(Class hookedClass, VOLScrollViewWindowChangeHand
   BOOL wasMethodInherited =
       class_addMethod(hookedClass, selector, hookImplementation, method_getTypeEncoding(resolvedMethod));
   if (!wasMethodInherited) {
-    ownImplementation = method_setImplementation(resolvedMethod, hookImplementation);
+    ownImplementation = previousImplementation;
+    method_setImplementation(resolvedMethod, hookImplementation);
   }
 }
 

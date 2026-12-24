@@ -36,6 +36,24 @@ export function isFocusRestoreCause(
   return eventName === 'beforeRemove' || (eventName === 'transitionStart' && isClosing === true);
 }
 
+export function shouldRecordNavigationCause(
+  previousCause: NavigationCause | null,
+  navigator: NavigatorTimelineName,
+  eventName: string,
+  isClosing: boolean | null,
+  timestampMs: number
+): boolean {
+  if (isFocusRestoreCause(navigator, eventName, isClosing)) {
+    return true;
+  }
+  if (navigator === 'tabs' && eventName === 'focus') {
+    const hasFreshCause =
+      previousCause !== null && timestampMs - previousCause.timestampMs <= FOCUS_RESTORE_CAUSE_WINDOW_MS;
+    return !hasFreshCause;
+  }
+  return false;
+}
+
 export function describeFocusRestoreRecord(record: FocusRestoreRecord): string {
   const prefix = `focusRestore screen=${record.screenId} phase=${record.phase}`;
   switch (record.phase) {
